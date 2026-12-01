@@ -7,7 +7,22 @@ This adapts [n64hub's existing game port](https://github.com/n64hub/donald-duck-
 RecompFrontend integration are retained under GPL-3.0. See [UPSTREAM.md](UPSTREAM.md) and
 [the original README](docs/UPSTREAM-README.md).
 
-## Build on Windows
+## Run the Windows build
+
+The complete game executable is **`GoinQuackersRecompiled.exe`**, distributed in
+`out/GoneQuackers-windows-x64.zip`. Extract the entire ZIP, then run the executable. Its SDL2, shader compiler,
+Microsoft runtime DLLs and launcher assets must stay beside it. The prepared package includes those files; players
+do not need the development SDK or compiler.
+
+Choose **Load ROM**, select the supported normalized 20 MiB USA ROM, then **Start Game**. The ROM is supplied
+separately. An archive or padded dump can be normalized with `tools/import_rom.py` before selecting it.
+
+This is an initial test build. Compilation and packaging passed; see [the verification report](docs/build-status.md)
+for startup and gameplay limits.
+The actual Windows game executable also booted to the title screen under Wine64/Vulkan. Native Windows hardware
+gameplay remains to be tested.
+
+## Build from source on Windows
 
 Install Python 3.12+, Git for Windows, GNU make, and Visual Studio Build Tools with the C++ workload and Windows SDK.
 In PowerShell, from a short checkout path such as `C:\src\gonequackers`:
@@ -23,6 +38,8 @@ See [Windows prerequisites and GitLab runner setup](docs/windows-build.md).
 
 Output: `out/GoneQuackers-windows-x64.zip`, containing no ROM. A private Windows runner can execute the manual
 `windows-full-build` GitLab job using a runner-local `ROM_PATH`; a Windows runner is not supplied by this repository.
+The complete Windows application can also be built on Linux with the MSVC ABI; see
+[the Windows cross-build instructions](docs/windows-cross-build.md).
 
 ## Supported ROM
 
@@ -44,7 +61,8 @@ the parent repository has no Git submodule entries. Original shell build tools r
 ## First-test results
 
 The supplied ROM was verified, normalized and successfully translated: 3,104 input CPU functions plus audio microcode.
-The complete translated code compiled into a Windows x64 archive, and a Windows CPU smoke executable linked.
+The complete Windows game compiled and linked as a 64-bit PE application, including its renderer, frontend, runtime,
+MIPS patches and application icon. Its package includes the required DLLs and launcher assets.
 The CPU smoke test passed 59 checks on actual translated ROM functions, both natively and executing the Windows
 PE under Wine64. The complete Linux application also built and booted the supplied ROM to the original title screen.
 This does not establish playable Windows gameplay.

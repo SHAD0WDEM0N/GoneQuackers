@@ -26,6 +26,13 @@ The original archive is preserved. Normalization does not patch the game.
   Windows CTest passed 1/1. This verifies CPU-test execution, not the Windows game application.
 - Verified the ROM importer with ten tests plus actual archive and plain-ROM imports.
 - Added a complete Windows build/package script and manual private-runner GitLab job.
+- Built the **complete Windows x64 game application**, `GoinQuackersRecompiled.exe`, with clang-cl/lld-link using
+  MSVC CRT 14.44 and Windows SDK 10.0.26100. This includes the runtime, frontend, renderer, CPU/RSP code, MIPS patches
+  and Windows icon resource. The complete build exited successfully.
+- Verified the application as a PE32+ AMD64 executable and packaged it with SDL2, DXC, launcher assets and the official
+  Microsoft x64 runtime DLLs. ZIP CRC and every payload SHA-256 passed; no ROM is included.
+- Added a Linux-to-Windows MSVC toolchain and reproducible cross-build/package commands in
+  `docs/windows-cross-build.md`. Native Linux helper tools perform code generation and shader compilation.
 - Parsed the Windows script with PowerShell and validated the CI YAML.
 - GitLab source-validation pipeline passed; all 127 imported source files matched their workspace Git blob hashes.
 - A fresh source-only download fetched and verified all four launcher fonts successfully.
@@ -42,10 +49,20 @@ level gameplay, audio output and save/load are therefore **not validated**. The 
 reproduction on the Windows build and a hardware Vulkan driver before assigning it to the game port or software
 graphics environment. Test processes were stopped after capturing evidence.
 
+## Windows execution check
+
+The actual complete Windows PE executed under Wine64 with software Vulkan and reached the original **Donald Duck:
+Goin' Quackers title screen**. A captured frame was inspected. Wine's controller/COM registry needed prefix
+initialization before this launch; no game-code workaround was required. The Windows CPU smoke test and a separate
+MSVC C++/SDK probe also executed successfully.
+
+This confirms Windows-executable startup under Wine, not a physical Windows hardware playtest. Progress beyond the
+title, real audio and save/load are still unverified.
+
 ## Remaining validation
 
-The complete Windows application still needs to be compiled/linked with clang-cl, MSVC and the Windows SDK, then
-tested through logos/title, a controllable
+The complete Windows application is built and packaged. It still needs to be tested on native Windows through
+logos/title, a controllable
 level, audio and save/load. The code archive and CPU smoke executable are build checkpoints, not the playable game.
 
 Upstream reports desktop builds already perform those gameplay flows; that is separate from this checkout's verified

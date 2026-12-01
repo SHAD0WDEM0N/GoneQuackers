@@ -1,6 +1,6 @@
 # Build on Windows
 
-The full game uses the existing GPL-3.0 Donald Duck recompilation, its pinned runtime, RT64 renderer and RecompFrontend. A Windows build needs Windows x64, Visual Studio's C++ libraries and the Windows SDK. The separate Linux cross-compilation proof builds the generated game-code library; it does not build or run the complete Windows program.
+The full game uses the existing GPL-3.0 Donald Duck recompilation, its pinned runtime, RT64 renderer and RecompFrontend. Building on Windows needs Windows x64, Visual Studio's C++ libraries and the Windows SDK. The [Linux MSVC cross-build](windows-cross-build.md) also produces the complete Windows executable. The isolated MinGW proof is a smaller compiler checkpoint.
 
 Install these prerequisites, then open a new PowerShell terminal:
 
