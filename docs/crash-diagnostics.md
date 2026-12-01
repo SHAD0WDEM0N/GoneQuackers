@@ -11,6 +11,12 @@ The log includes CPU features, display-adapter names, the audio backend, request
 runtime messages and available crash-stack details. The matching PDB provides symbols; the map retains module
 addresses for offline lookup. Optimization and game validation remain enabled.
 
+Use the `logfix` package for native Windows. The first diagnostic build reopened stdout and stderr separately against
+the same log file. Microsoft's secure CRT denied the second open and left stdout invalid, causing an abort at the
+video-driver message before the window opened. The corrected build opens the log once, initializes stdout through
+`NUL`, then duplicates the working log descriptor. This fixes that diagnostic startup regression; it does not identify
+the original failure reported after the game animation.
+
 `Run Vulkan Test.cmd` launches one session with Vulkan instead of the saved graphics API. It does not overwrite saved
 settings or saves. If this run works while the normal EXE fails, keep both session logs for comparison. Vulkan must be
 supported by the computer's graphics driver.
@@ -25,3 +31,8 @@ software Lavapipe, and audio used SDL's dummy driver; these tests do not cover t
 The diagnostic executable was also tested through the menus. Its file captured both stdout and stderr, including
 renderer and audio metadata. A separate Vulkan-override run left the saved Auto preference unchanged. The user's
 session log is needed to identify whether the failure is in the game, graphics backend, audio or another host path.
+
+The native-CRT regression was reproduced independently using Microsoft's static CRT, rather than Wine's replacement
+stdio library. Both console and GUI probes reproduced the old failure (`EACCES` 13 and an invalid-parameter call).
+Both corrected probes captured stdout and stderr with zero invalid-parameter calls. The probe source and reproduction
+commands are in `tools/proof-session-log/`.

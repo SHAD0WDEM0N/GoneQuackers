@@ -17,6 +17,7 @@
 #include <exception>
 #include <filesystem>
 #include <intrin.h>
+#include <io.h>
 #include <thread>
 #include <vector>
 
@@ -41,11 +42,16 @@ static void start_session_log() {
         FILE* stream = nullptr;
         if (_wfopen_s(&stream, path.c_str(), L"w") != 0) continue;
         fclose(stream);
-        // Both streams append, so their independent file positions cannot
-        // overwrite each other's output. Unbuffered output survives quick_exit.
+        // Open the log once. Native UCRT's secure freopen can deny a second
+        // writer to the same path and leave stdout closed. Give GUI stdout a
+        // valid descriptor through NUL, then duplicate stderr's log descriptor.
+        // Unbuffered output survives quick_exit.
         if (_wfreopen_s(&stream, path.c_str(), L"a", stderr) != 0) continue;
         setvbuf(stderr, nullptr, _IONBF, 0);
-        if (_wfreopen_s(&stream, path.c_str(), L"a", stdout) == 0) {
+        if (_wfreopen_s(&stream, L"NUL", L"w", stdout) == 0) {
+            if (_dup2(_fileno(stderr), _fileno(stdout)) != 0) {
+                fprintf(stderr, "Could not redirect stdout to the session log; stdout remains on NUL.\n");
+            }
             setvbuf(stdout, nullptr, _IONBF, 0);
         }
         SYSTEMTIME now{};

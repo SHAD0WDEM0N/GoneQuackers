@@ -87,6 +87,12 @@ diagnostic build now records stdout/stderr, hardware/backend metadata and crash 
 matching symbols. Its menus and log capture were checked; its Vulkan session override left saved settings unchanged.
 See `docs/crash-diagnostics.md`. The user's log is still required to identify and fix that failure.
 
+The user's native Windows log subsequently identified a separate startup regression in the first diagnostic package:
+stdout was closed by a failed second secure open of the same log. This has been corrected with one log open and a
+duplicated descriptor. A regression probe linked to Microsoft's static CRT reproduced the old failure and passed the
+corrected case for both console and GUI processes. This addresses the diagnostic package not opening; the original
+post-animation crash remains a separate investigation.
+
 ## Remaining validation
 
 The complete Windows application is built and packaged. Native Windows crash investigation, physical input, a
