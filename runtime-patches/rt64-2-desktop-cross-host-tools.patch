@@ -1,0 +1,72 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -89,6 +89,15 @@
+     endif()
+ endif()
+ 
++# Desktop cross-builds compile shaders on the build host, as web builds do.
++if (CMAKE_CROSSCOMPILING AND CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
++    if (CMAKE_HOST_SYSTEM_PROCESSOR MATCHES "x86_64|amd64|AMD64")
++        set (DXC "LD_LIBRARY_PATH=${PROJECT_SOURCE_DIR}/src/contrib/dxc/lib/x64" "${PROJECT_SOURCE_DIR}/src/contrib/dxc/bin/x64/dxc-linux")
++    else()
++        set (DXC "LD_LIBRARY_PATH=${PROJECT_SOURCE_DIR}/src/contrib/dxc/lib/arm64" "${PROJECT_SOURCE_DIR}/src/contrib/dxc/bin/arm64/dxc-linux")
++    endif()
++endif()
++
+ # WebGPU: dxc (on the host) compiles to SPIR-V with -D WEBGPU, naga turns that into WGSL, and plume's PlumeWGSL.cmake
+ # moves the push constants into the uniform buffer plume's WebGPU backend gives them. WEBGPU is what the shaders check
+ # (shaders/WebGPU.hlsli).
+@@ -641,9 +650,9 @@
+     )
+     target_link_libraries(rt64
+         delayimp.lib
+-        D3D12
+-        DXGI
+-        Shcore.lib
++        d3d12
++        dxgi
++        shcore.lib
+         ${PROJECT_SOURCE_DIR}/src/contrib/dxc/lib/x64/dxcompiler.lib)
+ 
+     target_include_directories(rt64 PRIVATE ${zstd_SOURCE_DIR}/lib)
+--- a/src/tools/file_to_c/CMakeLists.txt
++++ b/src/tools/file_to_c/CMakeLists.txt
+@@ -1,6 +1,16 @@
+ cmake_minimum_required(VERSION 3.20)
+ project(file_to_c)
+ set(CMAKE_CXX_STANDARD 17)
++
++set(RT64_HOST_FILE_TO_C "" CACHE FILEPATH "Native file_to_c executable for a desktop cross-build")
++if (CMAKE_CROSSCOMPILING AND RT64_HOST_FILE_TO_C)
++    add_executable(file_to_c IMPORTED GLOBAL)
++    set_target_properties(file_to_c PROPERTIES IMPORTED_LOCATION "${RT64_HOST_FILE_TO_C}"
++        # CMake substitutes executable targets during a cross-build only when
++        # an emulator is present. This imported tool already runs on the host.
++        CROSSCOMPILING_EMULATOR "${CMAKE_COMMAND};-E;env")
++    return()
++endif()
+ 
+ add_executable(file_to_c "file_to_c.cpp")
+ 
+--- a/src/common/rt64_user_paths.cpp
++++ b/src/common/rt64_user_paths.cpp
+@@ -8,7 +8,7 @@
+ #   include <unistd.h>
+ #   include <pwd.h>
+ #elif defined(_WIN32)
+-#   include <Shlobj.h>
++#   include <ShlObj.h>
+ #elif defined(__APPLE__)
+ #   include "apple/rt64_apple.h"
+ #endif
+--- a/src/hle/rt64_application_window.cpp
++++ b/src/hle/rt64_application_window.cpp
+@@ -10,7 +10,7 @@
+ 
+ #if defined(_WIN32)
+ #   include <Windows.h>
+-#   include <ShellScalingAPI.h>
++#   include <ShellScalingApi.h>
+ #elif defined(__linux__)
+ #   define Status int
+ #   if !defined(RT64_SDL_WINDOW_VULKAN)

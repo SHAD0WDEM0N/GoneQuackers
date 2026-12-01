@@ -149,6 +149,7 @@ target_sources(RecompiledFuncs PRIVATE ${FUNC_C_SOURCES} ${FUNC_CXX_SOURCES})
 option(DQ_PATCHES "Build the patches library (the game needs it)" ON)
 set(PATCHES_C_COMPILER clang CACHE STRING "clang with a MIPS backend, for patches/")
 set(PATCHES_LD ld.lld CACHE STRING "ld.lld, for patches/")
+set(DQ_HOST_N64RECOMP "" CACHE FILEPATH "Native recompiler executable when cross-compiling the desktop game")
 
 if (DQ_PATCHES)
     add_library(PatchesLib STATIC)
@@ -180,7 +181,9 @@ if (DQ_PATCHES)
 
     # The recompiler runs where the build does: for the page that is tools/recompile.sh's native N64Recomp, not the
     # runtime's target, which Emscripten would build for the browser.
-    if (EMSCRIPTEN)
+    if (DQ_HOST_N64RECOMP)
+        set(DQ_N64RECOMP "${DQ_HOST_N64RECOMP}")
+    elseif (EMSCRIPTEN)
         set(DQ_N64RECOMP ${CMAKE_SOURCE_DIR}/build/n64recomp/N64Recomp)
         # The patches call the game's functions: undeclared, a call links to a trap in WebAssembly.
         target_compile_options(PatchesLib PRIVATE -Werror=implicit-function-declaration
@@ -313,7 +316,7 @@ if (WIN32)
     )
 
     target_sources(GoinQuackersRecompiled PRIVATE ${CMAKE_SOURCE_DIR}/icons/app.rc)
-    target_link_libraries(GoinQuackersRecompiled PRIVATE SDL2 Winmm.lib Dbghelp.lib)
+    target_link_libraries(GoinQuackersRecompiled PRIVATE SDL2 winmm.lib dbghelp.lib)
     add_compile_definitions(NOMINMAX)
 endif()
 

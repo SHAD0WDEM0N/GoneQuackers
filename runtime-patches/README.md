@@ -16,3 +16,6 @@ file per submodule, `<submodule>-<n>-<what>.patch`, numbered after that submodul
   its pixel size is shown from RAM, as when RT64 has none there: the VI gives it none of the CPU's changes, and it held
   a picture from before. The scene transition, which draws its spiral into the last frame from the CPU, could show that
   frame still and cut to black, or stop partway (Rayman 2, the same code, did).
+- `rt64-2-desktop-cross-host-tools.patch`: Linux-to-Windows builds run the native shader compiler and can import a
+  native `file_to_c` helper. Windows SDK header and import-library names use their correct casing so a case-sensitive
+  build host can resolve them. Native Windows builds retain the same renderer and runtime behavior.
