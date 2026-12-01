@@ -1,0 +1,36 @@
+stages:
+  - check
+  - build
+
+# Source validation does not access the user's ROM or generate game code.
+source-check:
+  stage: check
+  image: python:3.12-slim
+  variables:
+    GIT_SUBMODULE_STRATEGY: none
+  before_script:
+    - apt-get update && apt-get install -y --no-install-recommends git
+  script:
+    - python -I tools/ci/check_repo.py
+    - python -m unittest discover -s tests -v
+
+# Register a PRIVATE Windows shell runner tagged "windows"; provision its own
+# local ROM and set ROM_PATH as a runner environment variable, never a file upload.
+# This is manual because this project does not assume a Windows runner exists.
+windows-full-build:
+  stage: build
+  tags:
+    - windows
+  variables:
+    GIT_SUBMODULE_STRATEGY: none
+  rules:
+    - when: manual
+  allow_failure: true
+  timeout: 2h
+  script:
+    - 'if (-not $env:ROM_PATH) { throw "Set ROM_PATH to the runner-local ROM file; see docs/windows-build.md." }'
+    - '& .\tools\GoneQuackersWindows.ps1 -RomPath $env:ROM_PATH'
+  artifacts:
+    paths:
+      - out/GoneQuackers-windows-x64.zip
+    expire_in: 14 days

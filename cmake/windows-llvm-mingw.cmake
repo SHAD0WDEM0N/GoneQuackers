@@ -1,0 +1,18 @@
+# Linux-hosted Windows x64 code-generation proof. This is intentionally separate
+# from the desktop application's clang-cl/MSVC Windows SDK build.
+set(CMAKE_SYSTEM_NAME Windows)
+set(CMAKE_SYSTEM_PROCESSOR AMD64)
+list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES LLVM_MINGW_ROOT)
+if(NOT DEFINED LLVM_MINGW_ROOT)
+    message(FATAL_ERROR "Pass -DLLVM_MINGW_ROOT=/absolute/path/to/llvm-mingw")
+endif()
+set(CMAKE_C_COMPILER "${LLVM_MINGW_ROOT}/bin/x86_64-w64-mingw32-clang")
+set(CMAKE_CXX_COMPILER "${LLVM_MINGW_ROOT}/bin/x86_64-w64-mingw32-clang++")
+set(CMAKE_AR "${LLVM_MINGW_ROOT}/bin/llvm-ar")
+set(CMAKE_RANLIB "${LLVM_MINGW_ROOT}/bin/llvm-ranlib")
+set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+set(CMAKE_FIND_ROOT_PATH "${LLVM_MINGW_ROOT}/x86_64-w64-mingw32")
+set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
