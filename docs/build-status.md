@@ -22,15 +22,22 @@ The original archive is preserved. Normalization does not patch the game.
 - Compiled the complete translated CPU/audio code into a Windows x64 COFF archive.
 - Linked a Windows x64 PE32+ executable exercising four selected actual ROM functions.
 - Ran the matching native test: **59 translated CPU/ABI checks passed**, covering wrapping/sign extension,
-  RDRAM load/store and a COP1 square-root delay slot. Windows PE execution remains untested.
+  RDRAM load/store and a COP1 square-root delay slot. The actual Windows PE also passed all 59 checks under Wine64;
+  Windows CTest passed 1/1. This verifies CPU-test execution, not the Windows game application.
 - Verified the ROM importer with ten tests plus actual archive and plain-ROM imports.
 - Added a complete Windows build/package script and manual private-runner GitLab job.
 - Parsed the Windows script with PowerShell and validated the CI YAML.
+- GitLab source-validation pipeline passed; all 127 imported source files matched their workspace Git blob hashes.
+- A fresh source-only download fetched and verified all four launcher fonts successfully.
+- Built and linked the complete Linux application, including renderer, frontend, runtime, recompiled game and MIPS
+  patches. Dynamic library resolution passed without missing dependencies.
+- Booted the supplied ROM to the original **Donald Duck: Goin' Quackers title screen**, rendered at 640x480 using
+  software Vulkan under a headless display. A captured frame was inspected. Audio used a dummy driver for this test.
 
 ## Remaining validation
 
-A full Linux application build is being attempted as an additional check. The complete Windows application still
-needs to be compiled/linked with clang-cl, MSVC and the Windows SDK, then tested through logos/title, a controllable
+The complete Windows application still needs to be compiled/linked with clang-cl, MSVC and the Windows SDK, then
+tested through logos/title, a controllable
 level, audio and save/load. The code archive and CPU smoke executable are build checkpoints, not the playable game.
 
 Upstream reports desktop builds already perform those gameplay flows; that is separate from this checkout's verified

@@ -45,8 +45,9 @@ the parent repository has no Git submodule entries. Original shell build tools r
 
 The supplied ROM was verified, normalized and successfully translated: 3,104 input CPU functions plus audio microcode.
 The complete translated code compiled into a Windows x64 archive, and a Windows CPU smoke executable linked.
-The corresponding native smoke test passed 59 checks on actual translated ROM functions. This does not establish
-playable Windows gameplay.
+The CPU smoke test passed 59 checks on actual translated ROM functions, both natively and executing the Windows
+PE under Wine64. The complete Linux application also built and booted the supplied ROM to the original title screen.
+This does not establish playable Windows gameplay.
 
 See [build evidence and remaining validation](docs/build-status.md). A decision about further recomp projects should
 follow a Windows boot/gameplay test, not code generation alone.

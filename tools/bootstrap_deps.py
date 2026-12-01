@@ -26,7 +26,8 @@ def main():
             if path.exists() and any(path.iterdir()):
                 raise SystemExit(f"Refusing nonempty directory without Git metadata: {path}")
             path.parent.mkdir(parents=True, exist_ok=True)
-            run("git", "-c", "core.longpaths=true", "clone", "--no-checkout", dep["url"], str(path))
+            run("git", "-c", "core.longpaths=true", "clone", "--no-checkout", "--depth", "1", dep["url"], str(path))
+            run("git", "fetch", "--depth", "1", "origin", dep["commit"], cwd=path)
             run("git", "-c", "core.longpaths=true", "checkout", "--detach", dep["commit"], cwd=path)
         head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=path, text=True).strip()
         if head != dep["commit"]:
