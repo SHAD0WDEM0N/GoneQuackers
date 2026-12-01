@@ -1,0 +1,14 @@
+# Four independently callable routines from the supported USA ROM. Keeping this
+# metadata separate avoids pulling unrelated runtime-dependent routines from
+# grouped compiler output into the standalone execution checkpoint.
+[[section]]
+name = "boot"
+rom = 0x1000
+vram = 0x80000400
+size = 0x1CDF0
+functions = [
+    { name = "func_80002410", vram = 0x80002410, size = 0x14 },
+    { name = "func_80003650", vram = 0x80003650, size = 0x10 },
+    { name = "func_80004BF0", vram = 0x80004BF0, size = 0x10 },
+    { name = "func_80006FC0", vram = 0x80006FC0, size = 0x10 },
+]
