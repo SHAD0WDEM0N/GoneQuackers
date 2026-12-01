@@ -18,7 +18,7 @@ Use a short checkout path, such as `C:\src\gonequackers`, because nested depende
 .\tools\GoneQuackersWindows.ps1 -RomPath 'D:\Games\Donald Duck - Goin Quackers.7z'
 ```
 
-The ROM importer accepts the supported USA ROM, normalizes its byte order, and verifies the exact expected hash. A supported padded dump is trimmed only when the supported image hash matches. Other regions or revisions fail validation. The ROM remains local under `roms/`, excluded from git. See the importer for the accepted archive and file formats.
+The ROM importer accepts the supported USA ROM, normalizes its byte order, and verifies the exact expected hash. A supported padded dump is trimmed only when the supported image hash matches. The launcher also accepts the same padded raw ROM directly; `.7z` or `.zip` archives must first be extracted. Other regions, revisions or modified contents fail validation. The ROM remains local under `roms/`, excluded from git.
 
 The script installs CMake **3.31.10**, Ninja **1.13.2** and the pinned ROM-import packages from `tools/requirements-import.txt` into `.tools/windows-venv`, clones the exact dependencies in `dependencies.lock.json` with `tools/bootstrap_deps.py`, restores the four pinned launcher fonts with `tools/bootstrap_assets.py`, applies the runtime patches, builds N64Recomp/RSPRecomp, translates the complete game and audio microcode, builds the MIPS patches, then links the Windows application with clang-cl. CMake 4 is avoided because some pinned dependencies require older policy compatibility. `-Jobs 4` controls parallel compilation. Git Bash is unnecessary for this wrapper; upstream's shell scripts remain available separately.
 

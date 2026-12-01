@@ -354,6 +354,9 @@ std::vector<recomp::GameEntry> supported_games = {
         .entrypoint_address = get_entrypoint_address(),
         .entrypoint = recomp_entrypoint,
         .on_init_callback = on_init,
+        // Dumps may pad this 20 MiB image to 32 MiB. Only an all-FF tail is
+        // removed, and the normalized image must still match rom_hash exactly.
+        .expected_rom_size = 20U * 1024U * 1024U,
     },
 };
 
@@ -490,7 +493,46 @@ void reorder_texture_pack(recomp::mods::ModContext&) {
 void install_crash_trace();
 void print_stacks_after(double seconds);
 
+// Development check that exercises the launcher's actual import path without
+// starting graphics/audio. The explicit output directory holds the stored copy;
+// the source file is left unchanged. Used by the Windows ROM-import regressions.
+static int check_rom_import(const std::filesystem::path& source, const std::filesystem::path& output) {
+    try {
+        std::filesystem::create_directories(output);
+        recomp::register_config_path(output);
+        for (const auto& game : supported_games) {
+            recomp::register_game(game);
+        }
+        const auto& game = supported_games.front();
+        auto result = recomp::select_rom(source, game.game_id);
+        const char* name = "OtherError";
+        switch (result) {
+        case recomp::RomValidationError::Good: name = "Good"; break;
+        case recomp::RomValidationError::FailedToOpen: name = "FailedToOpen"; break;
+        case recomp::RomValidationError::NotARom: name = "NotARom"; break;
+        case recomp::RomValidationError::IncorrectRom: name = "IncorrectRom"; break;
+        case recomp::RomValidationError::NotYet: name = "NotYet"; break;
+        case recomp::RomValidationError::IncorrectVersion: name = "IncorrectVersion"; break;
+        case recomp::RomValidationError::OtherError: break;
+        }
+        if (result != recomp::RomValidationError::Good) {
+            printf("ROM validation: %s\n", name);
+            return 2;
+        }
+        auto stored_size = std::filesystem::file_size(output / game.stored_filename());
+        printf("ROM validation: Good; stored size: %llu\n", static_cast<unsigned long long>(stored_size));
+        return 0;
+    }
+    catch (const std::exception& error) {
+        fprintf(stderr, "ROM import check failed: %s\n", error.what());
+        return 1;
+    }
+}
+
 int main(int argc, char** argv) {
+    if (argc == 4 && strcmp(argv[1], "--check-rom") == 0) {
+        return check_rom_import(std::filesystem::u8path(argv[2]), std::filesystem::u8path(argv[3]));
+    }
     install_crash_trace();
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--boot") == 0) {

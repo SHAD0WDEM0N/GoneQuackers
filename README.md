@@ -14,8 +14,10 @@ The complete game executable is **`GoinQuackersRecompiled.exe`**, distributed in
 Microsoft runtime DLLs and launcher assets must stay beside it. The prepared package includes those files; players
 do not need the development SDK or compiler.
 
-Choose **Load ROM**, select the supported normalized 20 MiB USA ROM, then **Start Game**. The ROM is supplied
-separately. An archive or padded dump can be normalized with `tools/import_rom.py` before selecting it.
+Choose **Load ROM**, select the extracted USA ROM (`.z64`, `.n64` or `.v64`), then **Start Game**. The launcher accepts
+the canonical 20 MiB image and a matching dump with trailing `FF` padding, including the supplied 32 MiB dump. It
+stores a normalized copy and leaves the selected source unchanged. Extract `.7z` or `.zip` archives first; the ROM
+is supplied separately.
 
 This is an initial test build. Compilation and packaging passed; see [the verification report](docs/build-status.md)
 for startup and gameplay limits.
@@ -45,7 +47,8 @@ The complete Windows application can also be built on Linux with the MSVC ABI; s
 
 The normalized 20 MiB USA image must have SHA-1 `e31a7567d408c890065029ba537f830765b17d94`.
 The importer accepts `.z64`, `.v64`, `.n64`, or a single-ROM `.7z`. A 32 MiB dump is accepted only when its final
-12 MiB are entirely `FF` and the remaining image has that exact hash. Input files are preserved. ROMs, generated code,
+12 MiB are entirely `FF` and the remaining image has that exact hash. The Windows launcher also handles FF padding
+and byte order automatically while retaining the exact revision check. Input files are preserved. ROMs, generated code,
 extracted data and build directories stay out of Git.
 
 ```sh

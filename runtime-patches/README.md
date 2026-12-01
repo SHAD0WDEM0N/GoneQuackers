@@ -8,6 +8,12 @@ file per submodule, `<submodule>-<n>-<what>.patch`, numbered after that submodul
   done once RT64 has read its display list, not as the task starts. The game changes what a list reads as soon as
   the RSP is done, so with the early message a slow renderer (lavapipe, a page on a busy host) read a list being
   rewritten: RT64 crashed reading it, or found no GBI for the task.
+- `N64ModernRuntime-2-normalize-padded-rom.patch`: games may opt into trimming an all-FF tail from an oversized ROM
+  before the canonical hash check. This lets the same USA game dumped as 32 MiB import as its canonical 20 MiB image;
+  changed ROMs and non-FF tails remain rejected. Short files are rejected before reading their headers, and a failed
+  stored-ROM write reports an import error.
+- `RecompFrontend-1-rom-import-guidance.patch`: import errors distinguish an archive that needs extraction from an
+  unsupported or modified ROM revision. A padded copy of the supported USA image is normalized by the runtime.
 - `rt64-1-cpu-writes-into-a-shown-framebuffer.patch`: what the CPU writes into the framebuffer the VI shows reaches
   the screen. A present carrying those writes shows that framebuffer, not the frames RT64 interpolated from the list that
   drew it, which don't hold them: with MSAA (2x by default) every frame shown at the display's rate came from those. A

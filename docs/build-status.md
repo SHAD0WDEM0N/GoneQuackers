@@ -14,6 +14,27 @@ The supplied 32 MiB USA dump has 12 MiB of trailing `FF` padding. Its first 20 M
 
 The original archive is preserved. Normalization does not patch the game.
 
+## Padded-ROM import fix
+
+The original launcher hashed the entire 32 MiB dump against the canonical 20 MiB hash. It therefore rejected the
+supplied valid USA dump and misleadingly reported a wrong NTSC-U version. The command-line importer had normalized
+it correctly, but the launcher did not.
+
+The updated Windows executable removes only an all-FF tail after byte-order conversion, then requires the exact
+canonical hash. The source file stays unchanged; the stored copy is 20 MiB. `.7z` archives must still be extracted.
+Other regions, revisions and changed game data remain unsupported.
+
+The actual rebuilt Windows executable passed **10 ROM-import regression cases** under Wine:
+
+- Canonical `.z64`, the exact original 32 MiB dump, and padded `.v64`/`.n64` copies were accepted. Every stored copy
+  was exactly 20 MiB with SHA-1 `e31a7567d408c890065029ba537f830765b17d94`.
+- A payload change, non-FF tail, changed region, changed revision, short header and unwritable storage were rejected
+  cleanly. Source fixtures and the supplied input files were unchanged.
+
+The tests call the same `recomp::select_rom` API as the launcher, through the game's headless development check:
+`GoinQuackersRecompiled.exe --check-rom <input> <output-directory>`. `tools/test_rom_import_runtime.py` creates its
+ROM fixtures only under ignored `build/` directories. No ROM content is tracked.
+
 ## Completed
 
 - Built standalone upstream N64Recomp, RSPRecomp, RecompModTool and OfflineModRecomp.
