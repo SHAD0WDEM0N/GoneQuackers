@@ -57,7 +57,8 @@ initialization before this launch; no game-code workaround was required. The Win
 MSVC C++/SDK probe also executed successfully.
 
 This confirms Windows-executable startup under Wine, not a physical Windows hardware playtest. Progress beyond the
-title, real audio and save/load are still unverified.
+title, real audio and save/load are still unverified. One synthetic Enter/Start attempt left the title visibly
+unchanged, so menu and keyboard-input acceptance have not passed. QA processes were stopped after capturing evidence.
 
 ## Remaining validation
 
