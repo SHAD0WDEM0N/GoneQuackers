@@ -127,6 +127,11 @@ try {
         Copy-Item -LiteralPath (Join-Path $Root $File) -Destination $Stage
     }
     Copy-Item -LiteralPath (Join-Path $Root "assets") -Destination $Stage -Recurse
+    Copy-Item -LiteralPath (Join-Path $Root "tools/windows/Run Vulkan Test.cmd") -Destination $Stage
+    foreach ($File in @("GoinQuackersRecompiled.pdb", "GoinQuackersRecompiled.map")) {
+        $Symbols = Join-Path $Build $File
+        if (Test-Path -LiteralPath $Symbols) { Copy-Item -LiteralPath $Symbols -Destination $Stage }
+    }
     $Commit = (& git rev-parse HEAD | Out-String).Trim()
     if ($LASTEXITCODE -ne 0) { throw "Could not record the source commit." }
     "Source: $Commit`nRepository: https://gitlab.com/SHAD0WDEM0N/gonequackers`nBuilt with LLVM clang-cl for Windows x64.`n" |

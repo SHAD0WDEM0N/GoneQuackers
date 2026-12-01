@@ -21,8 +21,9 @@ is supplied separately.
 
 This is an initial test build. Compilation and packaging passed; see [the verification report](docs/build-status.md)
 for startup and gameplay limits.
-The actual Windows game executable also booted to the title screen under Wine64/Vulkan. Native Windows hardware
-gameplay remains to be tested.
+The actual Windows executable progressed through the title, 3D language and save-slot menus under Wine/Vulkan.
+Native Windows hardware gameplay remains to be tested. For the reported startup crash, use
+[the diagnostic build and session-log instructions](docs/crash-diagnostics.md).
 
 ## Build from source on Windows
 

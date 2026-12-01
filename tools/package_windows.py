@@ -59,8 +59,12 @@ def main() -> int:
     files: dict[str, Path] = {}
     for name in ("GoinQuackersRecompiled.exe", "SDL2.dll", "dxcompiler.dll", "dxil.dll"):
         files[name] = args.build_dir / name
+    for name in ("GoinQuackersRecompiled.pdb", "GoinQuackersRecompiled.map"):
+        if (args.build_dir / name).is_file():
+            files[name] = args.build_dir / name
     for name in ("recompcontrollerdb.txt", "recomplauncher.json", "LICENSE", "UPSTREAM.md"):
         files[name] = ROOT / name
+    files["Run Vulkan Test.cmd"] = ROOT / "tools/windows/Run Vulkan Test.cmd"
     assets = ROOT / "assets"
     if not assets.is_dir():
         raise ValueError("Launcher assets are missing; run tools/bootstrap_assets.py")

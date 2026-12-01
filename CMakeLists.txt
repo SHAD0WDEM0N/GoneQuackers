@@ -274,6 +274,13 @@ endif()
 if (MSVC)
     # Disable identical code folding, since this breaks mod function patching as multiple functions can get merged into one.
     target_link_options(GoinQuackersRecompiled PRIVATE /OPT:NOICF)
+    # Keep a matching symbol file and address map for failures reported by the
+    # windowed test build. This retains Release optimization and dead-code removal.
+    target_link_options(GoinQuackersRecompiled PRIVATE /DEBUG:FULL /OPT:REF
+        "/PDB:$<TARGET_FILE_DIR:GoinQuackersRecompiled>/GoinQuackersRecompiled.pdb"
+        /PDBALTPATH:GoinQuackersRecompiled.pdb
+        "/MAP:${CMAKE_CURRENT_BINARY_DIR}/GoinQuackersRecompiled.map")
+    set_source_files_properties(src/main/crash_trace.cpp PROPERTIES COMPILE_OPTIONS /Z7)
 endif()
 
 if (WIN32)

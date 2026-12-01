@@ -12,6 +12,7 @@
 #include <filesystem>
 #include <chrono>
 #include <mutex>
+#include <optional>
 
 #ifndef __EMSCRIPTEN__
 #include "nfd.h" // a browser has no native file dialogs; RecompFrontend asks the page instead
@@ -311,6 +312,8 @@ void reset_audio(uint32_t output_freq) {
         exit_error("SDL error opening audio device: %s\n", SDL_GetError());
     }
     SDL_PauseAudioDevice(audio_device, 0);
+    fprintf(stderr, "Audio: driver=%s, output=%u Hz, channels=%u, format=float32\n",
+        SDL_GetCurrentAudioDriver() ? SDL_GetCurrentAudioDriver() : "unknown", output_freq, output_channels);
 #endif
 
     output_sample_rate = output_freq;
@@ -534,6 +537,8 @@ int main(int argc, char** argv) {
         return check_rom_import(std::filesystem::u8path(argv[2]), std::filesystem::u8path(argv[3]));
     }
     install_crash_trace();
+    fprintf(stderr, "Game version: %s\n", version_string.c_str());
+    std::optional<ultramodern::renderer::GraphicsApi> graphics_api_override;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--boot") == 0) {
             autoboot = true;
@@ -550,6 +555,16 @@ int main(int argc, char** argv) {
         }
         else if (strcmp(argv[i], "--stacks") == 0 && i + 1 < argc) {
             print_stacks_after(atof(argv[++i]));
+        }
+        else if (strcmp(argv[i], "--graphics-api") == 0 && i + 1 < argc) {
+            const char* api = argv[++i];
+            if (strcmp(api, "Vulkan") == 0) graphics_api_override = ultramodern::renderer::GraphicsApi::Vulkan;
+            else if (strcmp(api, "D3D12") == 0) graphics_api_override = ultramodern::renderer::GraphicsApi::D3D12;
+            else if (strcmp(api, "Auto") == 0) graphics_api_override = ultramodern::renderer::GraphicsApi::Auto;
+            else {
+                fprintf(stderr, "Unknown --graphics-api value: %s\n", api);
+                return 2;
+            }
         }
     }
 
@@ -624,6 +639,19 @@ int main(int argc, char** argv) {
     recompinput::players::set_single_player_mode(true);
 
     dq::init_config();
+    // A diagnostic comparison for one run; the saved settings are not changed.
+    if (graphics_api_override) {
+        auto config = ultramodern::renderer::get_graphics_config();
+        config.api_option = *graphics_api_override;
+        ultramodern::renderer::set_graphics_config(config);
+    }
+    {
+        auto config = ultramodern::renderer::get_graphics_config();
+        fprintf(stderr, "Graphics requested: api=%s, resolution=%d, MSAA=%d, aspect=%d, refresh=%d\n",
+            ultramodern::renderer::get_graphics_api_name(config.api_option).c_str(),
+            static_cast<int>(config.res_option), static_cast<int>(config.msaa_option),
+            static_cast<int>(config.ar_option), static_cast<int>(config.rr_option));
+    }
 
     recompui::register_launcher_init_callback(on_launcher_init);
     recompui::register_launcher_update_callback(on_launcher_update);
@@ -645,7 +673,13 @@ int main(int argc, char** argv) {
             // game that writes into its frames, though the transitions played looked the same with it off on the
             // desktop.
             recompui::renderer::set_render_to_ram(true);
-            return recompui::renderer::create_render_context(rdram, window_handle, ultramodern::renderer::PresentationMode::SkipBuffering, developer_mode);
+            auto context = recompui::renderer::create_render_context(rdram, window_handle, ultramodern::renderer::PresentationMode::SkipBuffering, developer_mode);
+            if (context) {
+                fprintf(stderr, "Renderer initialized: api=%s, result=%d\n",
+                    ultramodern::renderer::get_graphics_api_name(context->get_chosen_api()).c_str(),
+                    static_cast<int>(context->get_setup_result()));
+            }
+            return context;
         },
     };
 

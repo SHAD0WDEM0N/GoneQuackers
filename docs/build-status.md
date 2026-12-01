@@ -77,15 +77,20 @@ Goin' Quackers title screen**. A captured frame was inspected. Wine's controller
 initialization before this launch; no game-code workaround was required. The Windows CPU smoke test and a separate
 MSVC C++/SDK probe also executed successfully.
 
-This confirms Windows-executable startup under Wine, not a physical Windows hardware playtest. Progress beyond the
-title, real audio and save/load are still unverified. One synthetic Enter/Start attempt left the title visibly
-unchanged, so menu and keyboard-input acceptance have not passed. QA processes were stopped after capturing evidence.
+Scripted N64 input subsequently passed the startup animation and reached the 3D language, save-slot and New Game
+menus. Fresh default settings and Vulkan/Original-resolution settings each stayed alive for a bounded 65-second test.
+The actual renderer was software Vulkan and audio used a dummy driver. This confirms execution and scripted menu
+progress under Wine, not native Windows hardware, physical keyboard/controller acceptance or real audio.
+
+A user reported a native-Windows crash after the startup animation. It has not reproduced in those tests. The
+diagnostic build now records stdout/stderr, hardware/backend metadata and crash details in a session log and ships
+matching symbols. Its menus and log capture were checked; its Vulkan session override left saved settings unchanged.
+See `docs/crash-diagnostics.md`. The user's log is still required to identify and fix that failure.
 
 ## Remaining validation
 
-The complete Windows application is built and packaged. It still needs to be tested on native Windows through
-logos/title, a controllable
-level, audio and save/load. The code archive and CPU smoke executable are build checkpoints, not the playable game.
+The complete Windows application is built and packaged. Native Windows crash investigation, physical input, a
+controllable level, real audio and save/load still need validation. Scripted menu progression is not a full playthrough.
 
 Upstream reports desktop builds already perform those gameplay flows; that is separate from this checkout's verified
 outcomes. No complete-game playthrough is claimed. Do not use code-generation success alone to approve or cancel

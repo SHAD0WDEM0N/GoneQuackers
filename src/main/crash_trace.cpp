@@ -1,4 +1,8 @@
-// On Windows, prints where the program crashed to stderr: the exception and each frame of the crashing thread's stack,
+// On Windows, keeps stdout/stderr in GoinQuackers-session.log beside the program
+// (or LocalAppData when that directory is read-only). The previous session is kept
+// as GoinQuackers-session.previous.log. This also captures runtime failures in a
+// windowed Release build, where stderr otherwise has no visible destination.
+// Prints where the program crashed: the exception and each frame of the crashing thread's stack,
 // named from the .pdb beside the exe. Recompiled functions carry the game's names (syms/), so a trace points at the
 // game code that crashed; abort(), std::terminate and the CRT's checks print theirs too. --stacks <seconds> (development) prints every thread's stack that long after start, so a hang
 // shows where each thread waits or spins.
@@ -11,7 +15,69 @@
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
+#include <filesystem>
+#include <intrin.h>
 #include <thread>
+#include <vector>
+
+static void start_session_log() {
+    wchar_t buffer[32768];
+    std::vector<std::filesystem::path> directories;
+    DWORD length = GetModuleFileNameW(nullptr, buffer, 32768);
+    if (length > 0 && length < 32768) {
+        directories.push_back(std::filesystem::path(buffer).parent_path());
+    }
+    length = GetEnvironmentVariableW(L"LOCALAPPDATA", buffer, 32768);
+    if (length > 0 && length < 32768) {
+        directories.push_back(std::filesystem::path(buffer) / L"GoinQuackersRecompiled");
+    }
+    for (const auto& directory : directories) {
+        std::error_code ec;
+        std::filesystem::create_directories(directory, ec);
+        if (ec) continue;
+        auto path = directory / L"GoinQuackers-session.log";
+        auto previous = directory / L"GoinQuackers-session.previous.log";
+        MoveFileExW(path.c_str(), previous.c_str(), MOVEFILE_REPLACE_EXISTING);
+        FILE* stream = nullptr;
+        if (_wfopen_s(&stream, path.c_str(), L"w") != 0) continue;
+        fclose(stream);
+        // Both streams append, so their independent file positions cannot
+        // overwrite each other's output. Unbuffered output survives quick_exit.
+        if (_wfreopen_s(&stream, path.c_str(), L"a", stderr) != 0) continue;
+        setvbuf(stderr, nullptr, _IONBF, 0);
+        if (_wfreopen_s(&stream, path.c_str(), L"a", stdout) == 0) {
+            setvbuf(stdout, nullptr, _IONBF, 0);
+        }
+        SYSTEMTIME now{};
+        GetLocalTime(&now);
+        fprintf(stderr, "GoinQuackers session %04u-%02u-%02u %02u:%02u:%02u; image base %p\n",
+            now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute, now.wSecond, GetModuleHandleW(nullptr));
+        int cpu[4]{};
+        __cpuid(cpu, 1);
+        fprintf(stderr, "CPU features: SSE4.1=%d SSE4.2=%d POPCNT=%d\n",
+            (cpu[2] >> 19) & 1, (cpu[2] >> 20) & 1, (cpu[2] >> 23) & 1);
+        for (DWORD index = 0; index < 8; ++index) {
+            DISPLAY_DEVICEW device{};
+            device.cb = sizeof(device);
+            if (!EnumDisplayDevicesW(nullptr, index, &device, 0)) break;
+            fprintf(stderr, "Display adapter: %ls\n", device.DeviceString);
+        }
+        return;
+    }
+}
+
+static void print_module_address(uint64_t address) {
+    HMODULE module = nullptr;
+    if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+            reinterpret_cast<LPCWSTR>(address), &module)) {
+        wchar_t path[MAX_PATH]{};
+        if (GetModuleFileNameW(module, path, MAX_PATH)) {
+            const wchar_t* name = wcsrchr(path, L'\\');
+            fprintf(stderr, " [%ls+0x%llX]", name ? name + 1 : path,
+                static_cast<unsigned long long>(address - reinterpret_cast<uint64_t>(module)));
+        }
+    }
+}
 
 static void print_stack(HANDLE process, HANDLE thread, CONTEXT context) {
     STACKFRAME64 frame{};
@@ -41,7 +107,9 @@ static void print_stack(HANDLE process, HANDLE thread, CONTEXT context) {
             }
             fprintf(stderr, "\n");
         } else {
-            fprintf(stderr, "  %2d %p\n", i, (void*)frame.AddrPC.Offset);
+            fprintf(stderr, "  %2d %p", i, (void*)frame.AddrPC.Offset);
+            print_module_address(frame.AddrPC.Offset);
+            fprintf(stderr, "\n");
         }
     }
 }
@@ -52,6 +120,7 @@ static LONG WINAPI print_crash(EXCEPTION_POINTERS* info) {
     SymInitialize(process, nullptr, TRUE);
     fprintf(stderr, "Crash: exception 0x%08lX at %p", info->ExceptionRecord->ExceptionCode,
         info->ExceptionRecord->ExceptionAddress);
+    print_module_address(reinterpret_cast<uint64_t>(info->ExceptionRecord->ExceptionAddress));
     if (info->ExceptionRecord->ExceptionCode == EXCEPTION_ACCESS_VIOLATION) {
         fprintf(stderr, " (%s 0x%llX)", info->ExceptionRecord->ExceptionInformation[0] ? "writing" : "reading",
             (unsigned long long)info->ExceptionRecord->ExceptionInformation[1]);
@@ -78,9 +147,18 @@ static void print_here(const char* what) {
 }
 
 void install_crash_trace() {
+    start_session_log();
     SetUnhandledExceptionFilter(print_crash);
     signal(SIGABRT, [](int) { print_here("abort()"); });
-    std::set_terminate([] { print_here("std::terminate"); std::abort(); });
+    std::set_terminate([] {
+        if (auto error = std::current_exception()) {
+            try { std::rethrow_exception(error); }
+            catch (const std::exception& exception) { fprintf(stderr, "Unhandled C++ exception: %s\n", exception.what()); }
+            catch (...) { fprintf(stderr, "Unhandled non-standard C++ exception\n"); }
+        }
+        print_here("std::terminate");
+        std::abort();
+    });
     _set_invalid_parameter_handler([](const wchar_t*, const wchar_t*, const wchar_t*, unsigned int, uintptr_t) {
         print_here("invalid parameter to a CRT function");
         std::abort();
