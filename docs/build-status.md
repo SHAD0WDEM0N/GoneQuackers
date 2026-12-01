@@ -34,6 +34,14 @@ The original archive is preserved. Normalization does not patch the game.
 - Booted the supplied ROM to the original **Donald Duck: Goin' Quackers title screen**, rendered at 640x480 using
   software Vulkan under a headless display. A captured frame was inspected. Audio used a dummy driver for this test.
 
+## Native runtime limitation
+
+After the title screen, a later attract/menu transition remained black under the software Vulkan test. Synthetic
+Enter/Start input did not produce a visible menu. No crash, assertion or error appeared in the log. Menu/input,
+level gameplay, audio output and save/load are therefore **not validated**. The cause is not established; it needs
+reproduction on the Windows build and a hardware Vulkan driver before assigning it to the game port or software
+graphics environment. Test processes were stopped after capturing evidence.
+
 ## Remaining validation
 
 The complete Windows application still needs to be compiled/linked with clang-cl, MSVC and the Windows SDK, then

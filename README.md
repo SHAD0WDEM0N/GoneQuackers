@@ -48,6 +48,7 @@ The complete translated code compiled into a Windows x64 archive, and a Windows 
 The CPU smoke test passed 59 checks on actual translated ROM functions, both natively and executing the Windows
 PE under Wine64. The complete Linux application also built and booted the supplied ROM to the original title screen.
 This does not establish playable Windows gameplay.
+The Linux software-graphics test later remained black during a transition; gameplay beyond the title is unverified.
 
 See [build evidence and remaining validation](docs/build-status.md). A decision about further recomp projects should
 follow a Windows boot/gameplay test, not code generation alone.
