@@ -65,6 +65,8 @@ def main() -> int:
     for name in ("recompcontrollerdb.txt", "recomplauncher.json", "LICENSE", "UPSTREAM.md"):
         files[name] = ROOT / name
     files["Run Vulkan Test.cmd"] = ROOT / "tools/windows/Run Vulkan Test.cmd"
+    for name in ("Collect Windows Crash.ps1", "Diagnose Vulkan.cmd", "Diagnose D3D12.cmd"):
+        files[name] = ROOT / "tools/windows" / name
     assets = ROOT / "assets"
     if not assets.is_dir():
         raise ValueError("Launcher assets are missing; run tools/bootstrap_assets.py")

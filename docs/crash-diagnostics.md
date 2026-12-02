@@ -21,6 +21,14 @@ the original failure reported after the game animation.
 settings or saves. If this run works while the normal EXE fails, keep both session logs for comparison. Vulkan must be
 supported by the computer's graphics driver.
 
+For a failure with no crash line in the session log, place `Collect Windows Crash.ps1`, `Diagnose Vulkan.cmd` and
+`Diagnose D3D12.cmd` beside the EXE. Run `Diagnose Vulkan.cmd` first, reproduce the issue or close the game, and attach
+the ZIP printed by the launcher. It contains the process exit code, the current session log when present, and matching
+Windows Application Error / Windows Error Reporting events when readable. The wrapper runs outside the game, so it
+can record an exit even when the game's exception handler never runs. No administrator access is needed. These
+launchers select an API for one session; they do not change saved graphics preferences. If Vulkan passes the title
+transition, repeat with `Diagnose D3D12.cmd` to compare. A zero exit status is not proof of successful gameplay.
+
 ## Current evidence
 
 The reported native-Windows crash has not reproduced on the Cloud computer. Scripted N64 input passed the startup
@@ -36,3 +44,9 @@ The native-CRT regression was reproduced independently using Microsoft's static 
 stdio library. Both console and GUI probes reproduced the old failure (`EACCES` 13 and an invalid-parameter call).
 Both corrected probes captured stdout and stderr with zero invalid-parameter calls. The probe source and reproduction
 commands are in `tools/proof-session-log/`.
+
+The December 2 recording shows the window closing after the title spiral. Its session log confirms successful
+Direct3D 12 initialization on AMD Radeon 780M Graphics and ends after recomp heap initialization, without a captured
+exception or runtime fatal message. This establishes the selected backend, but does not establish a graphics-driver
+fault or identify the cause of the later exit. A hardware Vulkan comparison and externally captured exit status are
+the next evidence needed; there is no verified fix for this transition yet.
