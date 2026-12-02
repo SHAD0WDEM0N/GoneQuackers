@@ -15,6 +15,12 @@
 #include <optional>
 #include <cmath>
 #include <algorithm>
+#include <atomic>
+#if defined(__linux__)
+#include <spawn.h>
+#include <unistd.h>
+extern char** environ;
+#endif
 
 #ifndef __EMSCRIPTEN__
 #include "nfd.h" // a browser has no native file dialogs; RecompFrontend asks the page instead
@@ -123,6 +129,46 @@ SDL_Window* window;
 static int window_width = 1280;
 static int window_height = 720;
 static bool window_size_override = false;
+static bool launcher_menu_on_start = false;
+static std::atomic_bool return_to_launcher_requested{false};
+
+// The runtime is single-session. Re-enter it in a clean process only after its
+// shutdown path has joined the game/event/save threads. Never replay --boot/input.
+static bool reopen_launcher() {
+    std::string window_arguments = window_size_override ?
+        " --window " + std::to_string(window_width) + "x" + std::to_string(window_height) : "";
+#ifdef _WIN32
+    std::wstring executable(32768, L'\0');
+    DWORD length=GetModuleFileNameW(nullptr,executable.data(),static_cast<DWORD>(executable.size()));
+    if(length==0 || length>=executable.size())return false;
+    executable.resize(length);
+    std::wstring command=L"\""+executable+L"\" --launcher-menu";
+    command.append(window_arguments.begin(),window_arguments.end());
+    STARTUPINFOW startup{};startup.cb=sizeof(startup);
+    PROCESS_INFORMATION process{};
+    if(!CreateProcessW(executable.c_str(),command.data(),nullptr,nullptr,FALSE,0,nullptr,nullptr,&startup,&process)) {
+        fprintf(stderr,"Return to launcher failed: Windows error %lu\n",GetLastError());return false;
+    }
+    fprintf(stderr,"Return to launcher: started process %lu after save shutdown\n",process.dwProcessId);
+    CloseHandle(process.hThread);CloseHandle(process.hProcess);return true;
+#elif defined(__linux__)
+    std::array<char,4096> buffer{};
+    ssize_t length=readlink("/proc/self/exe",buffer.data(),buffer.size()-1);
+    if(length<=0 || static_cast<size_t>(length)>=buffer.size()-1)return false;
+    std::string executable(buffer.data(),static_cast<size_t>(length));
+    std::string dimensions=std::to_string(window_width)+"x"+std::to_string(window_height);
+    char* arguments[]={executable.data(),const_cast<char*>("--launcher-menu"),
+        window_size_override?const_cast<char*>("--window"):nullptr,
+        window_size_override?dimensions.data():nullptr,nullptr};
+    pid_t child{};
+    int result=posix_spawn(&child,executable.c_str(),nullptr,nullptr,arguments,environ);
+    if(result!=0){fprintf(stderr,"Return to launcher failed: %s\n",strerror(result));return false;}
+    fprintf(stderr,"Return to launcher: started process %d after save shutdown\n",child);return true;
+#else
+    return false;
+#endif
+}
+
 
 ultramodern::renderer::WindowHandle create_window(ultramodern::gfx_callbacks_t::gfx_data_t) {
     uint32_t flags = SDL_WINDOW_RESIZABLE;
@@ -502,7 +548,7 @@ void on_launcher_update(recompui::LauncherMenu*) {
 }
 
 void on_launcher_init(recompui::LauncherMenu* menu) {
-    dq::init_launcher(menu);
+    dq::init_launcher(menu, launcher_menu_on_start);
 }
 
 void enable_texture_pack(recomp::mods::ModContext& context, const recomp::mods::ModHandle& mod) {
@@ -564,7 +610,10 @@ int main(int argc, char** argv) {
     fprintf(stderr, "Game version: %s\n", version_string.c_str());
     std::optional<ultramodern::renderer::GraphicsApi> graphics_api_override;
     for (int i = 1; i < argc; i++) {
-        if (strcmp(argv[i], "--boot") == 0) {
+        if (strcmp(argv[i], "--launcher-menu") == 0) {
+            launcher_menu_on_start = true;
+        }
+        else if (strcmp(argv[i], "--boot") == 0) {
             autoboot = true;
         }
         else if (strcmp(argv[i], "--boot-after") == 0 && i + 1 < argc) {
@@ -771,6 +820,13 @@ int main(int argc, char** argv) {
     auto texture_pack_content_type_id = recomp::mods::register_mod_content_type(texture_pack_content_type);
     recomp::mods::register_mod_container_type("rtz", std::vector{ texture_pack_content_type_id }, false);
 
+#if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
+    recompui::register_return_to_launcher_callback([]() {
+        // The frontend resolves settings and confirmation before this callback.
+        if (!return_to_launcher_requested.exchange(true)) ultramodern::quit();
+    });
+#endif
+
     // Value-initialized: the runtime calls create_window only while cfg.window_handle is empty.
     recomp::Configuration cfg{};
     cfg.project_version = project_version;
@@ -792,5 +848,10 @@ int main(int argc, char** argv) {
     timeEndPeriod(1);
 #endif
 
+    if (return_to_launcher_requested.load() && !reopen_launcher()) {
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "GoneQuackers",
+            "The game ended, but the launcher could not reopen. Start GoinQuackersRecompiled again.", nullptr);
+        return EXIT_FAILURE;
+    }
     return EXIT_SUCCESS;
 }

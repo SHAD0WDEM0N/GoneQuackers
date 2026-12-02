@@ -139,3 +139,19 @@ finding that explains the game's code goes here or beside that code.
   `tools/survey.js` on the page. Start held at that check opens the Controller Pak manager (Saves), as on a console,
   where the game stands for good, its sound silent and its level never "menu", and a press every 1.5 s from the start
   of the boot met the check in about one boot of 13. The check comes 1.5-15 s into the boot, later on a busy host.
+
+## Desktop launcher lifecycle
+
+The runtime's `recomp::start` initializes one game session; it is not reentrant. In-game Leave uses the frontend's
+optional return callback. The frontend closes settings and resolves unapplied changes before opening the Return
+confirmation, avoiding nested prompts; after Apply/Discard, Leave is selected again. Confirmation requests normal runtime shutdown.
+That path joins the game, event, cleaner and saving threads before main starts the same executable with
+`--launcher-menu`. It retains the working directory, environment, ROM/config/pak paths and development window
+override. Boot/input-script arguments are not replayed. Windows uses `GetModuleFileNameW` and `CreateProcessW`
+without shell parsing or inherited handles; Linux uses `/proc/self/exe` and `posix_spawn`. A failed launch displays
+an error. Window close and Alt-F4 keep the separate desktop quit prompt. The browser has no restart callback.
+
+Launcher animation uses display-frame callbacks with elapsed-time transforms. Anchors change only on viewport
+resize; ROM/config/controller labels poll at 4 Hz and change only when their data changes. A suspended/hidden menu
+does not advance its animation clock by the entire hidden interval. `GQ_PROFILE_LAUNCHER=1` enables bounded
+CPU/cadence summaries; normal operation does not collect those samples.

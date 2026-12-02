@@ -251,7 +251,7 @@ target_include_directories(GoinQuackersRecompiled PRIVATE
     ${CMAKE_CURRENT_BINARY_DIR}
 )
 
-# The launcher's thumbnail (icons/512.png, drawn by tools/icon.py from icons/icon.svg): no art from the game.
+# Launcher thumbnail and native icon sizes come from the comic duck master (tools/icon.py).
 add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/icon_bytes.c ${CMAKE_CURRENT_BINARY_DIR}/icon_bytes.h
     COMMAND file_to_c ${CMAKE_SOURCE_DIR}/icons/512.png icon_bytes ${CMAKE_CURRENT_BINARY_DIR}/icon_bytes.c ${CMAKE_CURRENT_BINARY_DIR}/icon_bytes.h
     DEPENDS ${CMAKE_SOURCE_DIR}/icons/512.png
@@ -324,6 +324,8 @@ if (WIN32)
     )
 
     target_sources(GoinQuackersRecompiled PRIVATE ${CMAKE_SOURCE_DIR}/icons/app.rc)
+    set_source_files_properties(${CMAKE_SOURCE_DIR}/icons/app.rc PROPERTIES
+        OBJECT_DEPENDS "${CMAKE_SOURCE_DIR}/icons/app.ico")
     target_link_libraries(GoinQuackersRecompiled PRIVATE SDL2 winmm.lib dbghelp.lib)
     add_compile_definitions(NOMINMAX)
 endif()

@@ -1,5 +1,6 @@
 // Native adaptation of the user's GoneQuackers HTML design. RmlUi elements,
-// bundled vector art and fonts; every action uses the existing game frontend.
+// bundled vector art and fonts; frame-based transforms avoid per-frame layout.
+// Actions use the existing frontend; the application owns desktop session restart.
 #include "ddgq.h"
 #include "librecomp/game.hpp"
 #include "recompui/recompui.h"
@@ -11,6 +12,9 @@
 #include <cmath>
 #include <algorithm>
 #include <vector>
+#include <array>
+#include <cstdio>
+#include <cstdlib>
 #ifdef _WIN32
 #include "SDL.h"
 #else
@@ -33,6 +37,8 @@ Label *status{}, *profile{}, *quack{};
 Label *play_caption{}, *play_badge{};
 Label *title_badge{}, *footer{};
 Element* title_logo{};
+Element* title_logo_art{};
+float logical_width=1920;
 Element *small_logo{}, *game_name{};
 Svg *emblem{}, *halo{};
 bool title_page = true;
@@ -43,9 +49,35 @@ Element* pending_focus{};
 int focus_delay{};
 float logo_top=125, duck_y=610;
 bool compact_layout=false;
+bool animation_layout_dirty=true;
 double now() { return std::chrono::duration<double>(std::chrono::steady_clock::now()-started).count(); }
 struct SkyItem { Svg* element; float x,y,size,speed; int type; };
 std::vector<SkyItem> sky;
+
+// Opt-in CPU/cadence diagnostics, excluded from the normal launcher path.
+struct ProfileSample {
+    using Clock=std::chrono::steady_clock;
+    static bool profiling() { static const bool value=std::getenv("GQ_PROFILE_LAUNCHER")!=nullptr;return value; }
+    bool enabled=profiling();
+    bool advanced=false;
+    Clock::time_point began=enabled?Clock::now():Clock::time_point{};
+    ~ProfileSample() {
+        if(!enabled)return;
+        static std::array<double,300> costs{},gaps{};
+        static size_t count=0,updates=0;
+        static auto last=began;
+        costs[count]=std::chrono::duration<double,std::micro>(Clock::now()-began).count();
+        gaps[count]=std::chrono::duration<double,std::milli>(began-last).count();last=began;
+        updates+=advanced;
+        if(++count==costs.size()) {
+            double total=0;for(double value:costs)total+=value;
+            std::sort(costs.begin(),costs.end());std::sort(gaps.begin(),gaps.end());
+            fprintf(stderr,"Launcher profile: calls=300 animation_updates=%zu cpu_mean_us=%.2f cpu_p95_us=%.2f frame_gap_p95_ms=%.2f\n",
+                updates,total/count,costs[284],gaps[284]);
+            count=0;updates=0;
+        }
+    }
+};
 
 void place(Element* e, float left, float top, float width, float height, Unit unit = Unit::Dp) {
     e->set_position(Position::Absolute); e->set_left(left,unit); e->set_top(top,unit);
@@ -119,6 +151,7 @@ void toggle(const char* key) {
 void resize_layout(int width, int height) {
     if(width<=0 || height<=0)return;
     const float logical=1080.f*width/height;
+    logical_width=logical;animation_layout_dirty=true;
     compact_layout=logical<1296;
     logo_top=logical<850?185:125;
     const float logo_width=std::min(900.f,logical*.9f);
@@ -159,11 +192,17 @@ void resize_layout(int width, int height) {
         annotations[i].caption->set_font_size(compact_layout?16:18);
         annotations[i].badge->set_font_size(compact_layout?14:16);
     }
+    // Static anchors change only with the viewport. Animation uses transforms.
+    for(auto& item:sky) {
+        item.element->set_left(item.type==0?0:item.x/1920.f*logical);
+        item.element->set_top(item.y);
+    }
+    quack->set_top(duck_y-15);
     previous_profile.clear();
 }
 }
 
-void dq::init_launcher(recompui::LauncherMenu* menu) {
+void dq::init_launcher(recompui::LauncherMenu* menu, bool menu_page) {
     using namespace recompui;
     // The same palette carries into the real settings/mod menus.
     theme::set_theme_color(theme::color::Background1,{5,10,24,255});
@@ -208,7 +247,9 @@ void dq::init_launcher(recompui::LauncherMenu* menu) {
     style_button(sound_button,false,true);place(sound_button,0,30,155,47);sound_button->unset_left();sound_button->set_right(36);
 
     title_layer=context.create_element<Element>(root);place(title_layer,0,0,100,100,Unit::Percent);title_layer->set_pointer_events(PointerEvents::None);
-    title_logo=art(context,title_layer,"logo");place(title_logo,50,125,900,383);title_logo->set_left(50,Unit::Percent);title_logo->set_translate_2D(-50,0,Unit::Percent);
+    title_logo=context.create_element<Element>(title_layer);place(title_logo,50,125,900,383);
+    title_logo->set_left(50,Unit::Percent);title_logo->set_translate_2D(-50,0,Unit::Percent);
+    title_logo_art=art(context,title_logo,"logo");place(title_logo_art,0,0,100,100,Unit::Percent);
     auto* badge=label(context,title_layer,"N64 RECOMPILED",23,gold,mono_font);title_badge=badge;place(badge,50,505,380,50);
     badge->set_left(50,Unit::Percent);badge->set_translate_2D(-50,0,Unit::Percent);badge->set_text_align(TextAlign::Center);
     badge->set_background_color(panel);badge->set_border_color(gold);badge->set_border_width(1);badge->set_border_radius(25);badge->set_padding(10);
@@ -249,7 +290,7 @@ void dq::init_launcher(recompui::LauncherMenu* menu) {
 #endif
     auto* help=label(context,root,"A / ENTER  Select     B / ESC  Back     START  Title / Menu     F11  Fullscreen",20,muted,mono_font);footer=help;
     place(help,36,1015,1250,40);
-    context.set_autofocus_element(press_start);show_title(true);
+    context.set_autofocus_element(press_start);show_title(!menu_page);
     int width=0,height=0;get_window_size(width,height);resize_layout(width,height);
     previous_profile.clear();previous_status.clear();
 }
@@ -257,8 +298,10 @@ void dq::init_launcher(recompui::LauncherMenu* menu) {
 void dq::update_launcher(recompui::LauncherMenu*) {
     using namespace recompui;
     if (!title_layer) return;
-    static double previous=-1;
-    const double time=now();if(time-previous<1.0/30.0)return;previous=time;
+    ProfileSample sample;
+    const double time=now();
+    static double previous=time, animation_time=0;
+    const double elapsed=time-previous;previous=time;
     int width=0,height=0;get_window_size(width,height);static int last_width=0,last_height=0;
     if(width!=last_width || height!=last_height){resize_layout(width,height);last_width=width;last_height=height;}
     // Visibility and layout settle after the page switch. Defer focus just as
@@ -267,20 +310,45 @@ void dq::update_launcher(recompui::LauncherMenu*) {
         if(pending_focus->focus())pending_focus=nullptr;
         else focus_delay=1;
     }
-    const bool motion=launcher_motion_enabled();const double t=motion?time:0;
-    for (auto& item:sky) {
-        float x=item.x;
-        if(item.type==0)x=std::fmod(item.x+static_cast<float>(t)*item.speed+2400,2400.f)-240;
-        item.element->set_left(x/19.2f,Unit::Percent);
-        item.element->set_top(item.y+(item.type==2?std::sin(t*.6+item.x)*9:0));
-        if(item.type==1)item.element->set_rotation(static_cast<float>(t*3+item.x));
+    const bool motion=launcher_motion_enabled();
+    static int previous_motion=-1;
+    if(motion) {
+        // Do not jump when returning from settings or after a long stall.
+        animation_time+=std::min(elapsed,.05);
     }
-    title_logo->set_top(logo_top+std::sin(t*1.4)*10);
-    halo->set_rotation(static_cast<float>(t*12));
-    emblem->set_translate_2D(0,std::sin(t*2.4)*5);
+    if(motion || previous_motion!=int(motion) || animation_layout_dirty) {
+        sample.advanced=true;
+        const double t=animation_time;
+        for(auto& item:sky) {
+            if(item.type==0) {
+                const float span=logical_width+item.size+200;
+                float x=std::fmod(item.x/1920.f*logical_width+static_cast<float>(t)*item.speed+item.size+100,span)-item.size-100;
+                item.element->set_translate_2D(x,0);
+            } else if(item.type==1) {
+                item.element->set_rotation(static_cast<float>(t*3+item.x));
+            }
+            // Small star specks stay static; moving their 24 transforms each
+            // frame costs more than the barely visible drift contributes.
+        }
+        if(title_page) {
+            title_logo_art->set_translate_2D(0,std::sin(t*1.4)*10);
+            halo->set_rotation(static_cast<float>(t*12));
+            emblem->set_translate_2D(0,std::sin(t*2.4)*5);
+        }
+        previous_motion=int(motion);animation_layout_dirty=false;
+    }
     const double burst=time-burst_at;
-    quack->set_opacity(burst<.85?static_cast<float>(1-burst/.85):0);
-    quack->set_top(duck_y-15-static_cast<float>(std::min(burst,.85))*100);
+    static bool burst_visible=false;
+    if(title_page && burst>=0 && burst<.85) {
+        quack->set_opacity(static_cast<float>(1-burst/.85));
+        quack->set_translate_2D(-50,-static_cast<float>(burst)*100.f/90.f*100.f,Unit::Percent);
+        burst_visible=true;
+    } else if(burst_visible) { quack->set_opacity(0);burst_visible=false; }
+    // ROM/config/controller text is not animation. Poll four times per second,
+    // and only change labels when the underlying value actually changes.
+    static double status_at=-100;
+    if(time-status_at<.25)return;
+    status_at=time;
     int pads=0;for(int i=0;i<SDL_NumJoysticks();i++)if(SDL_IsGameController(i))pads++;
     const bool valid=recomp::is_rom_valid(supported_games.front().game_id);
     std::string state=std::string(valid?"GAME READY":"SELECT YOUR ROM")+"   |   "+(pads?"CONTROLLER CONNECTED":"KEYBOARD READY");

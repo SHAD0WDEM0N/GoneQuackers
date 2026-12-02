@@ -27,7 +27,7 @@ namespace dq {
     // Original screen-covering bars or the full rendered height in widescreen.
     void add_letterbox_option(recomp::config::Config& graphics);
 
-    void init_launcher(recompui::LauncherMenu* menu);
+    void init_launcher(recompui::LauncherMenu* menu, bool menu_page = false);
     void update_launcher(recompui::LauncherMenu* menu);
     bool launcher_motion_enabled();
     bool launcher_sounds_enabled();

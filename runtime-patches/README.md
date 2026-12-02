@@ -14,6 +14,9 @@ file per submodule, `<submodule>-<n>-<what>.patch`, numbered after that submodul
   stored-ROM write reports an import error.
 - `RecompFrontend-1-rom-import-guidance.patch`: import errors distinguish an archive that needs extraction from an
   unsupported or modified ROM revision. A padded copy of the supported USA image is normalized by the runtime.
+- `RecompFrontend-2-return-to-launcher.patch`: adds an optional application return callback and changes only the
+  in-game settings Leave action to a Return to Launcher prompt. OS close/Alt-F4 still use the desktop quit prompt.
+  Applications without the callback retain the existing quit behavior.
 - `rt64-1-cpu-writes-into-a-shown-framebuffer.patch`: what the CPU writes into the framebuffer the VI shows reaches
   the screen. A present carrying those writes shows that framebuffer, not the frames RT64 interpolated from the list that
   drew it, which don't hold them: with MSAA (2x by default) every frame shown at the display's rate came from those. A

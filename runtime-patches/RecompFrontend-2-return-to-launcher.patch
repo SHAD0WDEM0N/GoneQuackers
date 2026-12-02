@@ -1,0 +1,55 @@
+--- a/recompui/include/recompui/recompui.h
++++ b/recompui/include/recompui/recompui.h
+@@ -95,6 +95,9 @@
+     void apply_color_hack();
+     void get_window_size(int& width, int& height);
+     void open_quit_game_prompt();
++    // Optional application lifecycle action. OS window close still quits.
++    void register_return_to_launcher_callback(std::function<void()> callback);
++    void open_return_to_launcher_prompt();
+     bool get_cursor_visible();
+     void set_cursor_visible(bool visible);
+     void update_supported_options();
+--- a/recompui/src/base/ui_state.cpp
++++ b/recompui/src/base/ui_state.cpp
+@@ -49,6 +49,29 @@
+         recompui::ButtonStyle::Tertiary,
+         true
+     );
++}
++
++static std::function<void()> return_to_launcher_callback;
++
++void recompui::register_return_to_launcher_callback(std::function<void()> callback) {
++    return_to_launcher_callback = std::move(callback);
++}
++
++void recompui::open_return_to_launcher_prompt() {
++    if (!return_to_launcher_callback) {
++        open_quit_game_prompt();
++        return;
++    }
++    // Resolve Apply/Discard before opening another prompt. The shared prompt
++    // dispatcher hides its context after a callback, so nesting prompts there
++    // would hide the new one as well.
++    if (!config::close()) return;
++    open_choice_prompt(
++        "Return to launcher?",
++        "Any progress since your last save will be lost.",
++        "Return", "Cancel",
++        []() { return_to_launcher_callback(); }, []() { config::open(); },
++        ButtonStyle::Danger, ButtonStyle::Tertiary, true);
+ }
+ 
+ static std::string primary_font = "";
+--- a/recompui/src/config/ui_config.cpp
++++ b/recompui/src/config/ui_config.cpp
+@@ -159,7 +159,7 @@
+         auto quit_button = config_modal->modal_root_context.create_element<IconButton>(header_right, "icons/Quit.svg", ButtonStyle::Basic);
+         quit_button->add_pressed_callback([]() {
+             if (ultramodern::is_game_started()) {
+-                recompui::open_quit_game_prompt();
++                recompui::open_return_to_launcher_prompt();
+             } else {
+                 ultramodern::quit();
+             }
