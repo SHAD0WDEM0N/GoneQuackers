@@ -1,0 +1,30 @@
+# Load AAA through Load Game. The later explicit trail transition is targeted
+# coverage, NOT a claim that a stage has been played to completion.
+range booted 800C0A50 40 10000000 90 0
+wait main-menu 800E1B54 DFDFDFDF 4D454E55 120 1000
+find loaded-AAA 41414120 3030302E 90 0
+wait main-menu-items 80578BD0 FFFFFFFF 3 90 8000
+wait load-game-option 80578BCC FFFFFFFF 1 30 400
+wait slot-menu 80578BD0 FFFFFFFF 8 90 8000
+wait first-slot 80578BCC FFFFFFFF 0 30 200
+wait loaded-world-map 800E1B54 DFDFDFDF 4D41504D 90 8000
+wait playing-world-map 800E1B50 FF 9 90 0
+mark natural-load-world-map
+hold world-map 5 0 0 0
+level trail
+wait trail-name 800E1B54 DFDFDFDF 54524149 90 0
+wait trail-playing 800E1B50 FF 9 90 0
+mark trail-start
+hold idle 3 0 0 0
+hold walk-right 1 0 0.5 0
+hold settle 1 0 0 0
+hold jump 0.2 8000 0 0
+hold landing 3 0 0 0
+hold walk-left 1 0 -0.5 0
+hold settle 3 0 0 0
+hold pause 0.15 1000 0 0
+hold paused 3 0 0 0
+hold resume 0.15 1000 0 0
+hold resumed 10 0 0 0
+mark trail-end
+end first-stage-smoke

@@ -1,0 +1,9 @@
+# Create AAA through normal game menus, then flush with a clean runtime shutdown.
+range booted 800C0A50 40 10000000 90 0
+wait main-menu 800E1B54 DFDFDFDF 4D454E55 120 1000
+find saved-AAA 41414120 3030302E 90 8000
+wait world-map 800E1B54 DFDFDFDF 4D41504D 90 0
+wait playing 800E1B50 FF 9 90 0
+mark saved-world-map
+hold flush 3 0 0 0
+end new-game-saved

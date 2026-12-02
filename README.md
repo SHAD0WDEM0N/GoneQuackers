@@ -92,8 +92,10 @@ MIPS patches and application icon. Its package includes the required DLLs and la
 The CPU smoke test passed 59 checks on actual translated ROM functions, both natively and executing the Windows
 PE under Wine64. The complete Linux application also built and booted the supplied ROM to the original title screen.
 Subsequent scripted Windows tests under Wine/Vulkan passed the title and reached the 3D menus. The native Windows
-user then confirmed smooth gameplay and working controls with Vulkan. Save/load, extended sessions and a complete
-playthrough remain unverified.
+user then confirmed smooth gameplay and working controls with Vulkan. A diagnostic Windows build subsequently
+passed automated profile creation/reload, multiple-slot preservation, a targeted first-stage run, and repeated
+launcher returns with an unchanged pak. A complete playthrough, persistence of earned stage progress and physical
+keyboard/controller checks remain open. See [save/load validation and remaining playthrough checks](docs/save-load-validation.md).
 
 See [build evidence and remaining validation](docs/build-status.md) and [the platform and graphics plan](docs/platform-plan.md).
 

@@ -140,6 +140,15 @@ finding that explains the game's code goes here or beside that code.
   where the game stands for good, its sound silent and its level never "menu", and a press every 1.5 s from the start
   of the boot met the check in about one boot of 13. The check comes 1.5-15 s into the boot, later on a busy host.
 
+  Windows also has an opt-in `--qa-plan` runner and the portable-folder suite in `tools/qa/README.md`. It advances
+  at controller reads, which continue in title/menu transitions where the 3D frame hook is inactive; level requests
+  still apply at that existing frame hook. Its boot range accepts counted retraces at or past 64, excluding the
+  uninitialized sentinel, before any Start input. Save display strings can be unaligned: the second slot starts ten
+  bytes after the first, so word-aligned searches alone miss it. The suite checks every byte alignment and verifies
+  saved notes independently through the pak's ID/inode checksums, chains and payload hashes. A read-only restart
+  must preserve the whole pak; saving another slot must preserve existing note payloads. Targeted level requests
+  and scripted controller input do not establish a completed playthrough or a physical-input/visual check.
+
 ## Desktop launcher lifecycle
 
 The runtime's `recomp::start` initializes one game session; it is not reentrant. Windows retains the launcher

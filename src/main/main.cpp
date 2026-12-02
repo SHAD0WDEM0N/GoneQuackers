@@ -1,6 +1,7 @@
 // Donald Duck: Goin' Quackers Recompiled on RecompFrontend: its launcher (Load ROM, Start Game), settings menus, input and RT64
 // render context. session_host.cpp retains the Windows launcher around isolated game sessions.
 // launcher_audio.cpp streams menu music and effects through the existing SDL output.
+// --qa-plan opts into isolated, state-checked game tests (game_qa.h).
 // The natives the patches call are recomp_api.cpp, the settings config.cpp.
 
 #include <cstdio>
@@ -60,6 +61,7 @@ extern char** environ;
 #include "ddgq.h"
 #include "session_host.h"
 #include "launcher_audio.h"
+#include "game_qa.h"
 #include "librecomp/game.hpp"
 #include "librecomp/mods.hpp"
 #include "librecomp/helpers.hpp"
@@ -219,6 +221,7 @@ ultramodern::renderer::WindowHandle create_window(ultramodern::gfx_callbacks_t::
 }
 
 void update_gfx(void*) {
+    dq::qa::tick();
     dq::session::tick();
     dq::launcher_audio::set_active(!dq::session::busy()&&!ultramodern::is_game_started());
     dq::session::handle_input();
@@ -407,6 +410,7 @@ gpr get_entrypoint_address();
 
 static void on_init(uint8_t* rdram, recomp_context*) {
     dq::map_code_sections();
+    dq::qa::memory=rdram;
 }
 
 std::vector<recomp::GameEntry> supported_games = {
@@ -479,6 +483,7 @@ static void load_input_script(const char* path) {
 }
 
 static bool get_n64_input(int player_index, uint16_t* buttons_out, float* x_out, float* y_out) {
+    if(player_index==0)dq::qa::input_tick();
     bool ret = recompinput::profiles::get_n64_input(player_index, buttons_out, x_out, y_out);
     if ((!input_script.empty() || !level_script.empty()) && player_index == 0) {
         static const auto start = std::chrono::steady_clock::now();
@@ -496,6 +501,9 @@ static bool get_n64_input(int player_index, uint16_t* buttons_out, float* x_out,
             }
         }
     }
+    if (player_index == 0 && dq::qa::enabled) {
+        dq::qa::apply_input(buttons_out,x_out,y_out);ret=true;
+    }
     if (ret && player_index == 0) {
         dq::newscast_input(*buttons_out);
     }
@@ -506,6 +514,7 @@ static bool get_n64_input(int player_index, uint16_t* buttons_out, float* x_out,
 // newscast's). The engine's state, as src/game/newscast.cpp and tools/survey.js have it: the mode at 0x800E1B50 (9
 // plays a level, 6 changes to the next one) and the next level's name at 0x800E1B72.
 extern "C" void dq_script_frame(uint8_t* rdram) {
+    dq::qa::apply_level(rdram);
     std::lock_guard lock{ level_script_mutex };
     if (level_script_next >= level_script.size() || level_script[level_script_next].at > input_script_now ||
         MEM_W(0, (gpr)(int32_t)0x800E1B50) != 9) {
@@ -630,6 +639,9 @@ int main(int argc, char** argv) {
         }
         else if (strcmp(argv[i], "--input") == 0 && i + 1 < argc) {
             load_input_script(argv[++i]);
+        }
+        else if (strcmp(argv[i], "--qa-plan") == 0 && i + 1 < argc) {
+            if(!dq::qa::load(argv[++i]))return 2;
         }
         else if (strcmp(argv[i], "--window") == 0 && i + 1 < argc) {
             sscanf(argv[++i], "%dx%d", &window_width, &window_height);
@@ -874,5 +886,5 @@ int main(int argc, char** argv) {
             "The game ended, but the launcher could not reopen. Start GoinQuackersRecompiled again.", nullptr);
         return EXIT_FAILURE;
     }
-    return dq::session::exit_code();
+    return dq::qa::result.load()!=0?1:dq::session::exit_code();
 }
