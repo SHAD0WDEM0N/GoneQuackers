@@ -55,8 +55,12 @@ $details += 'A zero exit code alone does not prove that gameplay succeeded.'
 $details | Set-Content -LiteralPath (Join-Path $report 'exit-report.txt') -Encoding UTF8
 
 # Preserve this run's log. The game can fall back to LocalAppData in a read-only folder.
-$logs = @((Join-Path $PSScriptRoot 'GoinQuackers-session.log'),
-    (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'GoinQuackersRecompiled/GoinQuackers-session.log'))
+$logs = @(
+    foreach ($name in @('GoinQuackers-session.log', 'GoinQuackers-launcher.log')) {
+        Join-Path $PSScriptRoot $name
+        Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) ('GoinQuackersRecompiled/' + $name)
+    }
+)
 $logIndex = 0
 foreach ($log in ($logs | Select-Object -Unique)) {
     if ((Test-Path -LiteralPath $log -PathType Leaf) -and (Get-Item -LiteralPath $log).LastWriteTime -ge $started.AddSeconds(-2)) {

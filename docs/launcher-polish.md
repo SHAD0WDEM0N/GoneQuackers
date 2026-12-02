@@ -1,5 +1,8 @@
 # Launcher icon, motion and return action — 2 December 2026
 
+This report describes the earlier restart-based build. Windows now uses the persistent host described in
+[persistent-launcher.md](persistent-launcher.md).
+
 ## Changes
 
 The native application icon is now the comic duck in a blue/gold badge, adapted from the launcher

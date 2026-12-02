@@ -1,5 +1,6 @@
 // Donald Duck: Goin' Quackers Recompiled on RecompFrontend: its launcher (Load ROM, Start Game), settings menus, input and RT64
-// render context. The natives the patches call are recomp_api.cpp, the settings config.cpp.
+// render context. session_host.cpp retains the Windows launcher around isolated game sessions.
+// The natives the patches call are recomp_api.cpp, the settings config.cpp.
 
 #include <cstdio>
 #include <cstring>
@@ -56,6 +57,7 @@ extern char** environ;
 #include "recompinput/profiles.h"
 
 #include "ddgq.h"
+#include "session_host.h"
 #include "librecomp/game.hpp"
 #include "librecomp/mods.hpp"
 #include "librecomp/helpers.hpp"
@@ -179,6 +181,7 @@ ultramodern::renderer::WindowHandle create_window(ultramodern::gfx_callbacks_t::
     flags |= SDL_WINDOW_VULKAN;
 #endif
 
+    if(dq::session::worker())flags|=SDL_WINDOW_HIDDEN|SDL_WINDOW_BORDERLESS|SDL_WINDOW_SKIP_TASKBAR;
     window = SDL_CreateWindow(std::string{ dq::program_name }.c_str(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
         window_width, window_height, flags);
     if (window == nullptr) {
@@ -193,6 +196,8 @@ ultramodern::renderer::WindowHandle create_window(ultramodern::gfx_callbacks_t::
         SDL_FreeSurface(icon);
     }
 #endif
+
+    dq::session::window_created(window);
 
     SDL_SysWMinfo wmInfo;
     SDL_VERSION(&wmInfo.version);
@@ -212,7 +217,8 @@ ultramodern::renderer::WindowHandle create_window(ultramodern::gfx_callbacks_t::
 }
 
 void update_gfx(void*) {
-    recompinput::handle_events();
+    dq::session::tick();
+    dq::session::handle_input();
 }
 
 static SDL_AudioCVT audio_convert;
@@ -528,6 +534,7 @@ static bool autoboot = false;
 static double autoboot_after = 0.0;
 
 void on_launcher_update(recompui::LauncherMenu*) {
+    dq::session::ui_tick();
     dq::update_launcher(recompui::get_launcher_menu());
     static bool done = false;
     if (!autoboot || done) {
@@ -543,7 +550,7 @@ void on_launcher_update(recompui::LauncherMenu*) {
         fprintf(stderr, "--boot: no valid stored ROM, staying in the launcher\n");
         return;
     }
-    recomp::start_game(game_id, "");
+    recomp::start_game(game_id, dq::session::game_mode());
     recompui::hide_all_contexts();
 }
 
@@ -606,11 +613,15 @@ int main(int argc, char** argv) {
     if (argc == 4 && strcmp(argv[1], "--check-rom") == 0) {
         return check_rom_import(std::filesystem::u8path(argv[2]), std::filesystem::u8path(argv[3]));
     }
+    dq::session::configure(argc,argv);
     install_crash_trace();
     fprintf(stderr, "Game version: %s\n", version_string.c_str());
     std::optional<ultramodern::renderer::GraphicsApi> graphics_api_override;
     for (int i = 1; i < argc; i++) {
-        if (strcmp(argv[i], "--launcher-menu") == 0) {
+        if (strcmp(argv[i], "--game-session") == 0 && i+3<argc) {
+            i+=3;autoboot=true;
+        }
+        else if (strcmp(argv[i], "--launcher-menu") == 0) {
             launcher_menu_on_start = true;
         }
         else if (strcmp(argv[i], "--boot") == 0) {
@@ -725,6 +736,15 @@ int main(int argc, char** argv) {
         config.wm_option = ultramodern::renderer::WindowMode::Windowed;
         ultramodern::renderer::set_graphics_config(config);
     }
+    if(dq::session::worker()) {
+        auto& graphics=recompui::config::get_graphics_config();
+        graphics.update_option_hidden(recompui::config::graphics::options::wm_option,true);
+        graphics.set_option_value(recompui::config::graphics::options::wm_option,static_cast<uint32_t>(ultramodern::renderer::WindowMode::Windowed));
+        graphics.apply_option_value(recompui::config::graphics::options::wm_option);
+        auto runtime=ultramodern::renderer::get_graphics_config();runtime.wm_option=ultramodern::renderer::WindowMode::Windowed;
+        ultramodern::renderer::set_graphics_config(runtime);
+    }
+    dq::session::register_frontend();
     fprintf(stderr, "Launch window mode: %s\n", ultramodern::renderer::get_graphics_config().wm_option ==
         ultramodern::renderer::WindowMode::Fullscreen ? "Fullscreen" : "Windowed");
     // Prefer the validated Vulkan path for both fresh and existing Auto configs.
@@ -822,6 +842,7 @@ int main(int argc, char** argv) {
 
 #if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
     recompui::register_return_to_launcher_callback([]() {
+        if(dq::session::worker()){dq::session::request_return();return;}
         // The frontend resolves settings and confirmation before this callback.
         if (!return_to_launcher_requested.exchange(true)) ultramodern::quit();
     });
@@ -848,10 +869,11 @@ int main(int argc, char** argv) {
     timeEndPeriod(1);
 #endif
 
+    dq::session::shutdown();
     if (return_to_launcher_requested.load() && !reopen_launcher()) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "GoneQuackers",
             "The game ended, but the launcher could not reopen. Start GoinQuackersRecompiled again.", nullptr);
         return EXIT_FAILURE;
     }
-    return EXIT_SUCCESS;
+    return dq::session::exit_code();
 }

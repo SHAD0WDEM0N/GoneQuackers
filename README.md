@@ -25,9 +25,10 @@ stretching the image. Choose **Original** to retain the bars. The 4:3 view keeps
 
 The launcher opens in **fullscreen** with an animated comic-style title screen. Press Enter/Start to open the menu.
 Use **General > Start in Fullscreen** to change startup behavior, and the launcher’s Animation/SFX switches for a
-quieter or still presentation. **Leave** in the in-game settings returns to the launcher after confirmation;
-**Quit to Desktop** on the launcher and closing the app window exit the program. The return path ends the game
-session, waits for save-thread shutdown, and reopens the same executable at the main menu. The design follows the supplied GoneQuackers HTML reference, implemented in the
+quieter or still presentation. On Windows, **Leave** returns to the already-loaded launcher in the same window;
+**Quit to Desktop** and closing the app exit the program. The launcher hosts an isolated game session in its content
+area and retains its own process, window and renderer. See [persistent launcher behavior](docs/persistent-launcher.md).
+The design follows the supplied GoneQuackers HTML reference, implemented in the
 native frontend; see [launcher changes and validation](docs/comic-launcher.md).
 
 Choose **Select Game ROM**, select the extracted USA ROM (`.z64`, `.n64` or `.v64`), then **Start Game**. The launcher accepts

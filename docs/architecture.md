@@ -142,14 +142,26 @@ finding that explains the game's code goes here or beside that code.
 
 ## Desktop launcher lifecycle
 
-The runtime's `recomp::start` initializes one game session; it is not reentrant. In-game Leave uses the frontend's
-optional return callback. The frontend closes settings and resolves unapplied changes before opening the Return
-confirmation, avoiding nested prompts; after Apply/Discard, Leave is selected again. Confirmation requests normal runtime shutdown.
-That path joins the game, event, cleaner and saving threads before main starts the same executable with
-`--launcher-menu`. It retains the working directory, environment, ROM/config/pak paths and development window
-override. Boot/input-script arguments are not replayed. Windows uses `GetModuleFileNameW` and `CreateProcessW`
-without shell parsing or inherited handles; Linux uses `/proc/self/exe` and `posix_spawn`. A failed launch displays
-an error. Window close and Alt-F4 keep the separate desktop quit prompt. The browser has no restart callback.
+The runtime's `recomp::start` initializes one game session; it is not reentrant. Windows retains the launcher
+process, SDL window and renderer, and starts the same executable with an internal `--game-session` role. That
+session creates a borderless WS_CHILD viewport reparented into the launcher's client area; there is still one
+top-level window and one taskbar identity. Only the game process executes translated N64 code. Its renderer is
+windowed inside the host; the host owns fullscreen and resizes the viewport. F11/Alt-Enter signal the host.
+
+The host suspends dummy VI workloads/presents and blocks launcher input during the game. Return signals the host,
+hides only the game viewport, and requests normal runtime shutdown. The original launcher is revealed immediately;
+the Start action remains disabled until the previous game/save threads have ended. General/graphics/sound/control
+preferences reload from the existing config paths. No ROM/pak copying or in-process global-state reset is needed.
+Graphics reload substitutes the host's current window mode before callbacks apply the session's saved options;
+applying the child viewport's Windowed value first would visibly toggle the retained fullscreen host.
+Cancel restores settings; unapplied graphics changes resolve before the Return confirmation. Desktop quit is
+forwarded to the game while it runs, and ends the host after a clean game exit. A nonzero game exit retains the
+launcher with an error. A kill-on-close Job Object prevents an orphan game if the host ends unexpectedly.
+
+Windows uses the same executable path, an encoded mod-mode argument, native event handles and CreateProcessW
+without a shell or inherited handles. Game and launcher diagnostics use separate session/launcher log files.
+Direct diagnostic `--boot` runs retain their original single-process behavior. Linux retains its previous
+restart-based return using posix_spawn; this Windows viewport host is not an Android or Linux UI implementation.
 
 Launcher animation uses display-frame callbacks with elapsed-time transforms. Anchors change only on viewport
 resize; ROM/config/controller labels poll at 4 Hz and change only when their data changes. A suspended/hidden menu

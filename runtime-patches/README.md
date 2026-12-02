@@ -12,11 +12,15 @@ file per submodule, `<submodule>-<n>-<what>.patch`, numbered after that submodul
   before the canonical hash check. This lets the same USA game dumped as 32 MiB import as its canonical 20 MiB image;
   changed ROMs and non-FF tails remain rejected. Short files are rejected before reading their headers, and a failed
   stored-ROM write reports an import error.
+- `N64ModernRuntime-3-idle-launcher-rendering.patch`: suspends dummy launcher VI workloads and presents while
+  an external game session owns the viewport, retaining the host's renderer/window for immediate return.
 - `RecompFrontend-1-rom-import-guidance.patch`: import errors distinguish an archive that needs extraction from an
   unsupported or modified ROM revision. A padded copy of the supported USA image is normalized by the runtime.
 - `RecompFrontend-2-return-to-launcher.patch`: adds an optional application return callback and changes only the
   in-game settings Leave action to a Return to Launcher prompt. OS close/Alt-F4 still use the desktop quit prompt.
   Applications without the callback retain the existing quit behavior.
+- `RecompFrontend-3-external-game-session.patch`: optional game-launch delegation for normal and mod game modes,
+  plus an input gate while an embedded session owns the window. Projects without the delegate keep existing behavior.
 - `rt64-1-cpu-writes-into-a-shown-framebuffer.patch`: what the CPU writes into the framebuffer the VI shows reaches
   the screen. A present carrying those writes shows that framebuffer, not the frames RT64 interpolated from the list that
   drew it, which don't hold them: with MSAA (2x by default) every frame shown at the display's rate came from those. A

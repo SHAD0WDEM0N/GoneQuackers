@@ -1,6 +1,7 @@
-// On Windows, keeps stdout/stderr in GoinQuackers-session.log beside the program
+// On Windows, keeps stdout/stderr in GoinQuackers-session.log (or the persistent
+// host's GoinQuackers-launcher.log) beside the program
 // (or LocalAppData when that directory is read-only). The previous session is kept
-// as GoinQuackers-session.previous.log. This also captures runtime failures in a
+// with a .previous.log suffix. This also captures runtime failures in a
 // windowed Release build, where stderr otherwise has no visible destination.
 // Prints where the program crashed: the exception and each frame of the crashing thread's stack,
 // named from the .pdb beside the exe. Recompiled functions carry the game's names (syms/), so a trace points at the
@@ -36,8 +37,11 @@ static void start_session_log() {
         std::error_code ec;
         std::filesystem::create_directories(directory, ec);
         if (ec) continue;
-        auto path = directory / L"GoinQuackers-session.log";
-        auto previous = directory / L"GoinQuackers-session.previous.log";
+        wchar_t role[32]{};
+        GetEnvironmentVariableW(L"GQ_LOG_ROLE",role,32);
+        const bool launcher=wcscmp(role,L"launcher")==0;
+        auto path = directory / (launcher?L"GoinQuackers-launcher.log":L"GoinQuackers-session.log");
+        auto previous = directory / (launcher?L"GoinQuackers-launcher.previous.log":L"GoinQuackers-session.previous.log");
         MoveFileExW(path.c_str(), previous.c_str(), MOVEFILE_REPLACE_EXISTING);
         FILE* stream = nullptr;
         if (_wfopen_s(&stream, path.c_str(), L"w") != 0) continue;

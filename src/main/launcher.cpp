@@ -1,7 +1,8 @@
 // Native adaptation of the user's GoneQuackers HTML design. RmlUi elements,
 // bundled vector art and fonts; frame-based transforms avoid per-frame layout.
-// Actions use the existing frontend; the application owns desktop session restart.
+// Actions use the existing frontend; the application owns game-session lifetime.
 #include "ddgq.h"
+#include "session_host.h"
 #include "librecomp/game.hpp"
 #include "recompui/recompui.h"
 #include "recompui/config.h"
@@ -299,6 +300,13 @@ void dq::update_launcher(recompui::LauncherMenu*) {
     using namespace recompui;
     if (!title_layer) return;
     ProfileSample sample;
+    static int last_busy=-1;
+    const bool busy=dq::session::busy();
+    if(last_busy!=int(busy)) {
+        game_options->get_start_game_option()->set_enabled(!busy);
+        if(last_busy==1&&!busy){pending_focus=game_options->get_start_game_option();focus_delay=2;}
+        last_busy=int(busy);
+    }
     const double time=now();
     static double previous=time, animation_time=0;
     const double elapsed=time-previous;previous=time;

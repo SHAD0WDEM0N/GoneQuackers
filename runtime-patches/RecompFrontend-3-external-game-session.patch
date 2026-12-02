@@ -1,0 +1,63 @@
+--- a/recompui/include/recompui/recompui.h
++++ b/recompui/include/recompui/recompui.h
+@@ -41,6 +41,8 @@
+ 
+     // Use this to update the launcher each frame.
+     void register_launcher_update_callback(std::function<void(LauncherMenu *menu)> callback);
++    void register_game_launch_callback(std::function<void(const std::u8string&, const std::string&)> callback);
++    void set_external_session_active(bool active);
+ 
+     class UiEventListenerInstancer;
+ 
+--- a/recompui/src/base/ui_launcher.cpp
++++ b/recompui/src/base/ui_launcher.cpp
+@@ -11,6 +11,17 @@
+ #include "elements/ui_svg.h"
+ #include "elements/ui_config_page.h"
+ #include "ui_utils.h"
++
++namespace {
++std::function<void(const std::u8string&, const std::string&)> game_launch_callback;
++bool external_launch(const std::u8string& game,const std::string& mode) {
++    if(!game_launch_callback)return false;
++    game_launch_callback(game,mode);return true;
++}
++}
++void recompui::register_game_launch_callback(std::function<void(const std::u8string&, const std::string&)> callback) {
++    game_launch_callback=std::move(callback);
++}
+ 
+ namespace Constants {
+     constexpr float option_height = 136.0f;
+@@ -296,6 +307,7 @@
+ 
+         void on_start_game_mode() {
+             get_launcher_menu()->hide_game_mode_menu();
++            if(external_launch(this->game_id,this->cur_game_mode_id))return;
+             recomp::start_game(this->game_id, this->cur_game_mode_id);
+             recompui::hide_all_contexts();
+         }
+@@ -460,6 +472,7 @@
+                 if (recomp::mods::game_mode_count(this->mod_game_id, false) > 0) {
+                     get_launcher_menu()->show_game_mode_menu(this->game_id, this->game_display_name, this->game_thumbnail);
+                 } else {
++                    if(external_launch(this->game_id,{}))return;
+                     recomp::start_game(this->game_id, {});
+                     recompui::hide_all_contexts();
+                 }
+--- a/recompui/src/base/ui_state.cpp
++++ b/recompui/src/base/ui_state.cpp
+@@ -542,7 +542,13 @@
+ 
+ moodycamel::ConcurrentQueue<SDL_Event> ui_event_queue{};
+ 
++static std::atomic_bool external_session_active{false};
++void recompui::set_external_session_active(bool active) {
++    external_session_active.store(active);
++    SDL_Event ignored{};while(ui_event_queue.try_dequeue(ignored)){}
++}
+ void recompui::queue_event(const SDL_Event& event) {
++    if(external_session_active.load())return;
+     ui_event_queue.enqueue(event);
+ }
+ 
