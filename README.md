@@ -14,6 +14,11 @@ The complete game executable is **`GoinQuackersRecompiled.exe`**, distributed in
 Microsoft runtime DLLs and launcher assets must stay beside it. The prepared package includes those files; players
 do not need the development SDK or compiler.
 
+**Vulkan is the primary renderer.** On Windows and Linux, Auto graphics selection now prefers Vulkan, including
+existing saved Auto settings. Launch the EXE normally; a command script is unnecessary. Explicit saved API choices
+are respected. DirectX 12 remains in the underlying renderer for development comparisons, with no separate player
+executable or download.
+
 Choose **Load ROM**, select the extracted USA ROM (`.z64`, `.n64` or `.v64`), then **Start Game**. The launcher accepts
 the canonical 20 MiB image and a matching dump with trailing `FF` padding, including the supplied 32 MiB dump. It
 stores a normalized copy and leaves the selected source unchanged. Extract `.7z` or `.zip` archives first; the ROM
@@ -21,9 +26,9 @@ is supplied separately.
 
 This is an initial test build. Compilation and packaging passed; see [the verification report](docs/build-status.md)
 for startup and gameplay limits.
-The actual Windows executable progressed through the title, 3D language and save-slot menus under Wine/Vulkan.
-Native Windows hardware gameplay remains to be tested. For the reported startup crash, use
-[the diagnostic build and session-log instructions](docs/crash-diagnostics.md).
+The user reached smooth, controllable gameplay on native Windows using Vulkan on an AMD Radeon 780M. The supplied
+report confirms Vulkan initialization and a clean exit after about 67 seconds. DirectX 12 had failed after the title
+spiral on that setup. For further failures, use [the session-log instructions](docs/crash-diagnostics.md).
 
 ## Build from source on Windows
 
@@ -69,11 +74,11 @@ The complete Windows game compiled and linked as a 64-bit PE application, includ
 MIPS patches and application icon. Its package includes the required DLLs and launcher assets.
 The CPU smoke test passed 59 checks on actual translated ROM functions, both natively and executing the Windows
 PE under Wine64. The complete Linux application also built and booted the supplied ROM to the original title screen.
-This does not establish playable Windows gameplay.
-The Linux software-graphics test later remained black during a transition; gameplay beyond the title is unverified.
+Subsequent scripted Windows tests under Wine/Vulkan passed the title and reached the 3D menus. The native Windows
+user then confirmed smooth gameplay and working controls with Vulkan. Save/load, extended sessions and a complete
+playthrough remain unverified.
 
-See [build evidence and remaining validation](docs/build-status.md). A decision about further recomp projects should
-follow a Windows boot/gameplay test, not code generation alone.
+See [build evidence and remaining validation](docs/build-status.md) and [the platform and graphics plan](docs/platform-plan.md).
 
 Source validation runs without a ROM:
 

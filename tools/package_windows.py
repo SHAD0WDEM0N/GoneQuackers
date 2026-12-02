@@ -115,6 +115,7 @@ def main() -> int:
     }
     instructions = (
         "Run GoinQuackersRecompiled.exe, choose Load ROM, select your supported USA ROM, then Start Game.\n"
+        "Auto graphics selection prefers Vulkan on Windows and Linux; no command script is needed.\n"
         "The ROM is supplied separately and is never included in this package.\n"
         "See LICENSE and UPSTREAM.md for source licensing and attribution.\n"
     )

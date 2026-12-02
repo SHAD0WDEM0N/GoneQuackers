@@ -48,5 +48,10 @@ commands are in `tools/proof-session-log/`.
 The December 2 recording shows the window closing after the title spiral. Its session log confirms successful
 Direct3D 12 initialization on AMD Radeon 780M Graphics and ends after recomp heap initialization, without a captured
 exception or runtime fatal message. This establishes the selected backend, but does not establish a graphics-driver
-fault or identify the cause of the later exit. A hardware Vulkan comparison and externally captured exit status are
-the next evidence needed; there is no verified fix for this transition yet.
+fault or identify the cause of the later exit.
+
+The follow-up Vulkan report confirms Vulkan on the same Radeon 780M, a roughly 67-second run, process exit code 0
+and no matching Windows Application Error / Windows Error Reporting event. The user independently reported getting
+past the menus into smooth, controllable gameplay. This verifies Vulkan as a working configuration on that system;
+the Direct3D 12 failure is still unexplained. The current Windows build resolves Auto to Vulkan when the EXE is
+launched directly, while respecting explicit saved API choices. No diagnostic wrapper is needed for ordinary play.

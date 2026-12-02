@@ -62,11 +62,11 @@ ROM fixtures only under ignored `build/` directories. No ROM content is tracked.
 - Booted the supplied ROM to the original **Donald Duck: Goin' Quackers title screen**, rendered at 640x480 using
   software Vulkan under a headless display. A captured frame was inspected. Audio used a dummy driver for this test.
 
-## Native runtime limitation
+## Early runtime limitation
 
 After the title screen, a later attract/menu transition remained black under the software Vulkan test. Synthetic
 Enter/Start input did not produce a visible menu. No crash, assertion or error appeared in the log. Menu/input,
-level gameplay, audio output and save/load are therefore **not validated**. The cause is not established; it needs
+level gameplay, audio output and save/load were therefore **not validated in that early run**. The cause was not established; it needed
 reproduction on the Windows build and a hardware Vulkan driver before assigning it to the game port or software
 graphics environment. Test processes were stopped after capturing evidence.
 
@@ -85,7 +85,7 @@ progress under Wine, not native Windows hardware, physical keyboard/controller a
 A user reported a native-Windows crash after the startup animation. It has not reproduced in those tests. The
 diagnostic build now records stdout/stderr, hardware/backend metadata and crash details in a session log and ships
 matching symbols. Its menus and log capture were checked; its Vulkan session override left saved settings unchanged.
-See `docs/crash-diagnostics.md`. The user's log is still required to identify and fix that failure.
+See `docs/crash-diagnostics.md` for subsequent hardware evidence.
 
 The user's native Windows log subsequently identified a separate startup regression in the first diagnostic package:
 stdout was closed by a failed second secure open of the same log. This has been corrected with one log open and a
@@ -93,10 +93,23 @@ duplicated descriptor. A regression probe linked to Microsoft's static CRT repro
 corrected case for both console and GUI processes. This addresses the diagnostic package not opening; the original
 post-animation crash remains a separate investigation.
 
+## Native Windows gameplay result
+
+On December 2, 2026 the user reported passing the menus into smooth, playable gameplay with working controls using
+Vulkan. The supplied report confirms Vulkan on AMD Radeon 780M Graphics, a roughly 67-second run, exit status 0 and
+no matching Windows application crash event. The report identifies the backend and clean process exit; the gameplay
+and physical-input result comes from the user's observation. The DirectX 12 title-transition failure remains
+unexplained. Vulkan is now the primary backend; Auto selects it on Windows and Linux, including older Auto configs.
+
+The Vulkan-default build's configuration and package checks are documented in
+[`vulkan-default-validation.md`](vulkan-default-validation.md). Those latest Cloud runs establish API selection and
+process survival; their black screenshots, also seen with the old EXE as a control, do not establish new gameplay.
+
 ## Remaining validation
 
-The complete Windows application is built and packaged. Native Windows crash investigation, physical input, a
-controllable level, real audio and save/load still need validation. Scripted menu progression is not a full playthrough.
+The complete Windows application is built and packaged. A short native Windows hardware gameplay and controls test
+has passed with Vulkan. Extended gameplay, real audio details, save/load and a complete playthrough still need
+validation. The DirectX 12 failure is a separate unresolved path; no second player executable is planned.
 
 Upstream reports desktop builds already perform those gameplay flows; that is separate from this checkout's verified
 outcomes. No complete-game playthrough is claimed. Do not use code-generation success alone to approve or cancel

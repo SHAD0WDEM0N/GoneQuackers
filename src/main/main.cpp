@@ -639,10 +639,20 @@ int main(int argc, char** argv) {
     recompinput::players::set_single_player_mode(true);
 
     dq::init_config();
-    // A diagnostic comparison for one run; the saved settings are not changed.
-    if (graphics_api_override) {
+    // Prefer the validated Vulkan path for both fresh and existing Auto configs.
+    // Keep explicit saved choices and development overrides; never change the
+    // stored settings just to resolve Auto for this process.
+    {
         auto config = ultramodern::renderer::get_graphics_config();
-        config.api_option = *graphics_api_override;
+        if (graphics_api_override) {
+            config.api_option = *graphics_api_override;
+        }
+#if (defined(_WIN32) || defined(__linux__)) && !defined(__EMSCRIPTEN__)
+        if (config.api_option == ultramodern::renderer::GraphicsApi::Auto) {
+            config.api_option = ultramodern::renderer::GraphicsApi::Vulkan;
+            fprintf(stderr, "Graphics Auto selection: preferring Vulkan on this platform.\n");
+        }
+#endif
         ultramodern::renderer::set_graphics_config(config);
     }
     {
