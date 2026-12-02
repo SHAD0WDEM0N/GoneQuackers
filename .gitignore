@@ -39,6 +39,7 @@ __pycache__/
 /assets/NotoEmoji-Regular.ttf
 /assets/promptfont/promptfont.ttf
 /assets/launcher/*.ttf
+/assets/launcher/theme.ogg
 /mods/
 /*.log
 /*.bak

@@ -64,5 +64,10 @@
       "size": 187208,
       "sha256": "48715a42ec242c21e9f02692891e147d022299a52e48d5e413e1a942193ffeda"
     }
-  ]
+  ],
+  "launcher_theme": {
+    "path": "assets/launcher/theme.ogg",
+    "size": 3199316,
+    "sha256": "26515510a8352965705fc8edded11fd2ff82bd35b24e3690060bd72a7a304841"
+  }
 }

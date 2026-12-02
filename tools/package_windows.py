@@ -1,7 +1,8 @@
 """Package a complete Windows build and its launcher/runtime files, excluding ROMs.
 
 The packager checks x64 PE headers, uses an explicit file allowlist and creates an
-atomic zip with file hashes and source provenance. It does not launch the game.
+atomic zip with file hashes and source provenance. Theme/fonts are checked
+against their asset lock entries. It does not launch the game.
 """
 from __future__ import annotations
 
@@ -77,6 +78,11 @@ def main() -> int:
             files[path.relative_to(ROOT).as_posix()] = path
     # Missing hydrated fonts must fail here instead of producing a broken launcher.
     lock = json.loads((ROOT / "dependencies.lock.json").read_text())
+    theme = lock["launcher_theme"]
+    theme_path = ROOT / theme["path"]
+    if (not theme_path.is_file() or theme_path.stat().st_size != theme["size"]
+            or hashlib.sha256(theme_path.read_bytes()).hexdigest() != theme["sha256"]):
+        raise ValueError("Launcher theme is missing or differs from dependencies.lock.json")
     for asset in lock["launcher_fonts"]:
         font = ROOT / asset["path"]
         if not font.is_file():

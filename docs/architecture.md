@@ -167,3 +167,12 @@ Launcher animation uses display-frame callbacks with elapsed-time transforms. An
 resize; ROM/config/controller labels poll at 4 Hz and change only when their data changes. A suspended/hidden menu
 does not advance its animation clock by the entire hidden interval. `GQ_PROFILE_LAUNCHER=1` enables bounded
 CPU/cadence summaries; normal operation does not collect those samples.
+
+The desktop launcher streams the owner-supplied theme through RT64's pinned stb_vorbis decoder on a sleeping
+audio thread. It mixes the synthesized UI effects into 20 ms float32 chunks on the existing 48000 Hz stereo SDL
+queue, bounded to about 80 ms of queued output. No full-track PCM buffer, second device or decoder DLL is needed.
+Sound's Launcher Music Volume is independent of the SFX switch and also follows Main Volume. The host's main
+event loop suspends/clears launcher audio as a session begins, even while launcher rendering is suspended. The
+first game-audio submission also suspends it for direct/single-process boots. Repeated inactive updates never clear
+game-owned samples. The stream retains its position on return and fades in over 50 ms. Game workers do not open
+the theme. A missing or incompatible theme logs a warning and retains UI effects. Web playback is unchanged.

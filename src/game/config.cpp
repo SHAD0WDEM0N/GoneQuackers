@@ -6,6 +6,7 @@
 // leaves out Mouse Sensitivity and Gyro Sensitivity: the game's camera follows Donald where each level puts it, and
 // nothing the player presses turns it (docs/architecture.md, Input), so there is no camera for the mouse or a gyro to
 // turn, and Mouse Sensitivity above 0 would only hold the cursor in the window.
+// Sound adds a separate launcher-theme volume; zero mutes it without muting UI effects.
 
 #include <filesystem>
 
@@ -84,7 +85,11 @@ void dq::init_config() {
         "Play short synthesized sounds when using the launcher.", true);
     recompui::config::create_controls_tab();
     dq::add_letterbox_option(recompui::config::create_graphics_tab());
-    recompui::config::create_sound_tab();
+    auto& sound=recompui::config::create_sound_tab();
+#ifndef __EMSCRIPTEN__
+    sound.add_percent_number_option("launcher_music_volume", "Launcher Music Volume",
+        "Volume of the looping launcher theme. Set to 0 to mute music. Main Volume also applies. Music pauses during gameplay and resumes on return.",55.0);
+#endif
     recompui::config::create_mods_tab();
     recompui::config::finalize();
 #ifndef __EMSCRIPTEN__

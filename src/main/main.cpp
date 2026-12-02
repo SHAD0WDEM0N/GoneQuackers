@@ -1,5 +1,6 @@
 // Donald Duck: Goin' Quackers Recompiled on RecompFrontend: its launcher (Load ROM, Start Game), settings menus, input and RT64
 // render context. session_host.cpp retains the Windows launcher around isolated game sessions.
+// launcher_audio.cpp streams menu music and effects through the existing SDL output.
 // The natives the patches call are recomp_api.cpp, the settings config.cpp.
 
 #include <cstdio>
@@ -58,6 +59,7 @@ extern char** environ;
 
 #include "ddgq.h"
 #include "session_host.h"
+#include "launcher_audio.h"
 #include "librecomp/game.hpp"
 #include "librecomp/mods.hpp"
 #include "librecomp/helpers.hpp"
@@ -218,6 +220,7 @@ ultramodern::renderer::WindowHandle create_window(ultramodern::gfx_callbacks_t::
 
 void update_gfx(void*) {
     dq::session::tick();
+    dq::launcher_audio::set_active(!dq::session::busy()&&!ultramodern::is_game_started());
     dq::session::handle_input();
 }
 
@@ -259,6 +262,7 @@ static void queue_audio(const float* samples, uint32_t byte_count) {
 #endif
 
 void queue_samples(int16_t* audio_data, size_t sample_count) {
+    dq::launcher_audio::set_active(false);
     static std::vector<float> swap_buffer;
     static std::array<float, duplicated_input_frames * input_channels> duplicated_sample_buffer;
 
@@ -375,25 +379,13 @@ void reset_audio(uint32_t output_freq) {
     update_audio_converter();
 }
 
-// Small original synthesized UI sounds use the existing float32 output device;
-// no second device, external audio file, or game audio format change is needed.
+// UI effects mix with the theme on the existing float32 device. Their switch
+// remains independent of music volume; game audio retains its original format.
 void dq::launcher_sound(int sound) {
 #ifndef __EMSCRIPTEN__
-    if (audio_device == 0 || !dq::launcher_sounds_enabled() ||
-        SDL_GetQueuedAudioSize(audio_device) > output_sample_rate * output_channels * sizeof(float) / 2) return;
-    const double duration = sound == 3 ? 0.32 : sound == 1 ? 0.17 : 0.07;
+    if (!dq::launcher_sounds_enabled()) return;
     const double volume = std::clamp(std::get<double>(recompui::config::get_sound_config().get_option_value("main_volume")), 0.0, 100.0) / 100.0;
-    const auto frames = static_cast<size_t>(duration * output_sample_rate);
-    std::vector<float> samples(frames * output_channels);
-    for (size_t i = 0; i < frames; ++i) {
-        const double t = static_cast<double>(i) / output_sample_rate;
-        const double frequency = sound == 3 ? 260.0 + 70.0 * std::sin(t * 80.0) :
-            sound == 1 ? (i < frames / 2 ? 523.25 : 783.99) : 620.0;
-        const double envelope = std::min(1.0, t / 0.008) * (1.0 - t / duration);
-        const float sample = static_cast<float>(std::sin(t * frequency * 6.283185307179586) * envelope * 0.07 * volume);
-        for (uint32_t channel = 0; channel < output_channels; ++channel) samples[i * output_channels + channel] = sample;
-    }
-    SDL_QueueAudio(audio_device, samples.data(), static_cast<Uint32>(samples.size() * sizeof(float)));
+    dq::launcher_audio::play_effect(sound,static_cast<float>(volume));
 #endif
 }
 
@@ -535,6 +527,11 @@ static double autoboot_after = 0.0;
 
 void on_launcher_update(recompui::LauncherMenu*) {
     dq::session::ui_tick();
+#ifndef __EMSCRIPTEN__
+    const auto& sound_config=recompui::config::get_sound_config();
+    const double music_volume=std::get<double>(sound_config.get_option_value("launcher_music_volume"))/100.0;
+    dq::launcher_audio::set_volume(static_cast<float>(music_volume*recompui::config::sound::get_main_volume()/100.0));
+#endif
     dq::update_launcher(recompui::get_launcher_menu());
     static bool done = false;
     if (!autoboot || done) {
@@ -745,6 +742,7 @@ int main(int argc, char** argv) {
         ultramodern::renderer::set_graphics_config(runtime);
     }
     dq::session::register_frontend();
+    if(!dq::session::worker())dq::launcher_audio::initialize(audio_device);
     fprintf(stderr, "Launch window mode: %s\n", ultramodern::renderer::get_graphics_config().wm_option ==
         ultramodern::renderer::WindowMode::Fullscreen ? "Fullscreen" : "Windowed");
     // Prefer the validated Vulkan path for both fresh and existing Auto configs.
@@ -860,6 +858,7 @@ int main(int argc, char** argv) {
     cfg.error_handling_callbacks = error_handling_callbacks;
     cfg.threads_callbacks = { .get_game_thread_name = game_thread_name };
     recomp::start(cfg);
+    dq::launcher_audio::shutdown();
 
 #ifndef __EMSCRIPTEN__
     NFD_Quit();

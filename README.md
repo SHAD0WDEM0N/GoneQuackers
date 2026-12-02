@@ -31,6 +31,10 @@ area and retains its own process, window and renderer. See [persistent launcher 
 The design follows the supplied GoneQuackers HTML reference, implemented in the
 native frontend; see [launcher changes and validation](docs/comic-launcher.md).
 
+The supplied GoneQuackers theme loops in the desktop launcher and pauses during gameplay. Use **Sound > Launcher
+Music Volume** to adjust it or set it to 0 to mute; **Main Volume** also applies. The **SFX** switch controls UI
+effects independently. Returning to the launcher resumes the theme with a short fade in.
+
 Choose **Select Game ROM**, select the extracted USA ROM (`.z64`, `.n64` or `.v64`), then **Start Game**. The launcher accepts
 the canonical 20 MiB image and a matching dump with trailing `FF` padding, including the supplied 32 MiB dump. It
 stores a normalized copy and leaves the selected source unchanged. Extract `.7z` or `.zip` archives first; the ROM
