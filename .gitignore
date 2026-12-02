@@ -38,6 +38,7 @@ __pycache__/
 /assets/ChiaroNormal.otf
 /assets/NotoEmoji-Regular.ttf
 /assets/promptfont/promptfont.ttf
+/assets/launcher/*.ttf
 /mods/
 /*.log
 /*.bak

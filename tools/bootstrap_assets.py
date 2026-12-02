@@ -20,7 +20,7 @@ def main():
         if path.exists():
             data = path.read_bytes()
         else:
-            url = f"https://raw.githubusercontent.com/n64hub/donald-duck-goin-quackers-recomp/{commit}/{asset['path']}"
+            url = asset.get("url", f"https://raw.githubusercontent.com/n64hub/donald-duck-goin-quackers-recomp/{commit}/{asset['path']}")
             with urllib.request.urlopen(url, timeout=120) as response:
                 data = response.read(8 * 1024 * 1024 + 1)
         if len(data) != asset["size"] or hashlib.sha256(data).hexdigest() != asset["sha256"]:

@@ -7,6 +7,7 @@
 namespace recomp::config {
     class Config;
 }
+namespace recompui { class LauncherMenu; }
 
 namespace dq {
     inline constexpr std::u8string_view program_id = u8"GoinQuackersRecompiled";
@@ -25,6 +26,12 @@ namespace dq {
 
     // Original screen-covering bars or the full rendered height in widescreen.
     void add_letterbox_option(recomp::config::Config& graphics);
+
+    void init_launcher(recompui::LauncherMenu* menu);
+    void update_launcher(recompui::LauncherMenu* menu);
+    bool launcher_motion_enabled();
+    bool launcher_sounds_enabled();
+    void launcher_sound(int sound);
 
     // Maps the main and support segments at the addresses the game reads them to (register_overlays.cpp), before the
     // game runs.

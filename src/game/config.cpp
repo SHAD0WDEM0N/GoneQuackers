@@ -13,6 +13,21 @@
 #include "recompui/config.h"
 #include "util/file.h"
 #include "ddgq.h"
+#include "ultramodern/config.hpp"
+
+namespace {
+    constexpr const char* fullscreen_option = "start_fullscreen";
+    constexpr const char* motion_option = "launcher_motion";
+    constexpr const char* sounds_option = "launcher_sounds";
+}
+
+bool dq::launcher_motion_enabled() {
+    return std::get<bool>(recompui::config::get_general_config().get_option_value(motion_option));
+}
+
+bool dq::launcher_sounds_enabled() {
+    return std::get<bool>(recompui::config::get_general_config().get_option_value(sounds_option));
+}
 
 // The stock defaults put the C buttons on the arrow keys and leave the stick on WASD alone. Here the arrows are a second
 // stick (walking and menus, like WASD) and the C buttons move to a T/F/G/H diamond; a pad's D-pad moves the stick as well
@@ -57,10 +72,30 @@ void dq::init_config() {
 
     recompui::config::GeneralTabOptions general_options{};
     general_options.has_rumble_strength = true;
-    dq::add_newscast_option(recompui::config::create_general_tab(general_options));
+    auto& general = recompui::config::create_general_tab(general_options);
+    dq::add_newscast_option(general);
+#ifndef __EMSCRIPTEN__
+    general.add_bool_option(fullscreen_option, "Start in Fullscreen",
+        "Open the launcher in fullscreen. F11 or Alt + Enter switches window mode. Turn this off to use your saved window mode at startup.", true);
+#endif
+    general.add_bool_option(motion_option, "Animated Launcher Background",
+        "Animate the launcher clouds, stars and logo. Turn off for a still background.", true);
+    general.add_bool_option(sounds_option, "Launcher Sound Effects",
+        "Play short synthesized sounds when using the launcher.", true);
     recompui::config::create_controls_tab();
     dq::add_letterbox_option(recompui::config::create_graphics_tab());
     recompui::config::create_sound_tab();
     recompui::config::create_mods_tab();
     recompui::config::finalize();
+#ifndef __EMSCRIPTEN__
+    if (std::get<bool>(recompui::config::get_general_config().get_option_value(fullscreen_option))) {
+        auto& graphics = recompui::config::get_graphics_config();
+        graphics.set_option_value(recompui::config::graphics::options::wm_option,
+            static_cast<uint32_t>(ultramodern::renderer::WindowMode::Fullscreen));
+        graphics.apply_option_value(recompui::config::graphics::options::wm_option);
+        auto runtime = ultramodern::renderer::get_graphics_config();
+        runtime.wm_option = ultramodern::renderer::WindowMode::Fullscreen;
+        ultramodern::renderer::set_graphics_config(runtime);
+    }
+#endif
 }

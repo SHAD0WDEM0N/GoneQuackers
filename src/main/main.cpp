@@ -13,6 +13,8 @@
 #include <chrono>
 #include <mutex>
 #include <optional>
+#include <cmath>
+#include <algorithm>
 
 #ifndef __EMSCRIPTEN__
 #include "nfd.h" // a browser has no native file dialogs; RecompFrontend asks the page instead
@@ -118,8 +120,9 @@ ultramodern::input::connected_device_info_t get_connected_device_info(int contro
 
 SDL_Window* window;
 // --window <w>x<h>: the size the window opens at.
-static int window_width = 1600;
-static int window_height = 1200;
+static int window_width = 1280;
+static int window_height = 720;
+static bool window_size_override = false;
 
 ultramodern::renderer::WindowHandle create_window(ultramodern::gfx_callbacks_t::gfx_data_t) {
     uint32_t flags = SDL_WINDOW_RESIZABLE;
@@ -320,6 +323,28 @@ void reset_audio(uint32_t output_freq) {
     update_audio_converter();
 }
 
+// Small original synthesized UI sounds use the existing float32 output device;
+// no second device, external audio file, or game audio format change is needed.
+void dq::launcher_sound(int sound) {
+#ifndef __EMSCRIPTEN__
+    if (audio_device == 0 || !dq::launcher_sounds_enabled() ||
+        SDL_GetQueuedAudioSize(audio_device) > output_sample_rate * output_channels * sizeof(float) / 2) return;
+    const double duration = sound == 3 ? 0.32 : sound == 1 ? 0.17 : 0.07;
+    const double volume = std::clamp(std::get<double>(recompui::config::get_sound_config().get_option_value("main_volume")), 0.0, 100.0) / 100.0;
+    const auto frames = static_cast<size_t>(duration * output_sample_rate);
+    std::vector<float> samples(frames * output_channels);
+    for (size_t i = 0; i < frames; ++i) {
+        const double t = static_cast<double>(i) / output_sample_rate;
+        const double frequency = sound == 3 ? 260.0 + 70.0 * std::sin(t * 80.0) :
+            sound == 1 ? (i < frames / 2 ? 523.25 : 783.99) : 620.0;
+        const double envelope = std::min(1.0, t / 0.008) * (1.0 - t / duration);
+        const float sample = static_cast<float>(std::sin(t * frequency * 6.283185307179586) * envelope * 0.07 * volume);
+        for (uint32_t channel = 0; channel < output_channels; ++channel) samples[i * output_channels + channel] = sample;
+    }
+    SDL_QueueAudio(audio_device, samples.data(), static_cast<Uint32>(samples.size() * sizeof(float)));
+#endif
+}
+
 // The audio microcode, recompiled by RSPRecomp from aspMain.us.toml (tools/recompile.sh). Graphics tasks go to RT64.
 extern RspUcodeFunc aspMain_run;
 
@@ -457,6 +482,7 @@ static bool autoboot = false;
 static double autoboot_after = 0.0;
 
 void on_launcher_update(recompui::LauncherMenu*) {
+    dq::update_launcher(recompui::get_launcher_menu());
     static bool done = false;
     if (!autoboot || done) {
         return;
@@ -476,9 +502,7 @@ void on_launcher_update(recompui::LauncherMenu*) {
 }
 
 void on_launcher_init(recompui::LauncherMenu* menu) {
-    const recomp::GameEntry& game = supported_games[0];
-    auto game_options_menu = menu->init_game_options_menu(game.game_id, game.mod_game_id, game.display_name, game.thumbnail_bytes);
-    game_options_menu->add_default_options();
+    dq::init_launcher(menu);
 }
 
 void enable_texture_pack(recomp::mods::ModContext& context, const recomp::mods::ModHandle& mod) {
@@ -552,6 +576,7 @@ int main(int argc, char** argv) {
         }
         else if (strcmp(argv[i], "--window") == 0 && i + 1 < argc) {
             sscanf(argv[++i], "%dx%d", &window_width, &window_height);
+            window_size_override = true;
         }
         else if (strcmp(argv[i], "--stacks") == 0 && i + 1 < argc) {
             print_stacks_after(atof(argv[++i]));
@@ -621,8 +646,11 @@ int main(int argc, char** argv) {
         fprintf(stderr, "Failed to load controller mappings: %s\n", SDL_GetError());
     }
 
-    recompui::register_primary_font("ChiaroNormal.otf", "Chiaro");
+    recompui::register_primary_font("launcher/Fredoka.ttf", "Fredoka");
+    recompui::register_extra_font("ChiaroNormal.otf");
     recompui::register_extra_font("ChiaroBold.otf");
+    recompui::register_extra_font("launcher/Bangers.ttf");
+    recompui::register_extra_font("launcher/JetBrainsMono.ttf");
 
     recomp::register_config_path(recompui::file::get_app_folder_path());
 
@@ -639,6 +667,17 @@ int main(int argc, char** argv) {
     recompinput::players::set_single_player_mode(true);
 
     dq::init_config();
+    if (window_size_override) {
+        auto& graphics = recompui::config::get_graphics_config();
+        graphics.set_option_value(recompui::config::graphics::options::wm_option,
+            static_cast<uint32_t>(ultramodern::renderer::WindowMode::Windowed));
+        graphics.apply_option_value(recompui::config::graphics::options::wm_option);
+        auto config = ultramodern::renderer::get_graphics_config();
+        config.wm_option = ultramodern::renderer::WindowMode::Windowed;
+        ultramodern::renderer::set_graphics_config(config);
+    }
+    fprintf(stderr, "Launch window mode: %s\n", ultramodern::renderer::get_graphics_config().wm_option ==
+        ultramodern::renderer::WindowMode::Fullscreen ? "Fullscreen" : "Windowed");
     // Prefer the validated Vulkan path for both fresh and existing Auto configs.
     // Keep explicit saved choices and development overrides; never change the
     // stored settings just to resolve Auto for this process.

@@ -23,13 +23,19 @@ For a full-height widescreen view, use **Graphics > Aspect Ratio > Expand** and 
 (the default). This removes the game's top/bottom black overlays during gameplay and cinematics without zooming or
 stretching the image. Choose **Original** to retain the bars. The 4:3 view keeps its original framing.
 
-Choose **Load ROM**, select the extracted USA ROM (`.z64`, `.n64` or `.v64`), then **Start Game**. The launcher accepts
+The launcher opens in **fullscreen** with an animated comic-style title screen. Press Enter/Start to open the menu.
+Use **General > Start in Fullscreen** to change startup behavior, and the launcher’s Animation/SFX switches for a
+quieter or still presentation. The design follows the supplied GoneQuackers HTML reference, implemented in the
+native frontend; see [launcher changes and validation](docs/comic-launcher.md).
+
+Choose **Select Game ROM**, select the extracted USA ROM (`.z64`, `.n64` or `.v64`), then **Start Game**. The launcher accepts
 the canonical 20 MiB image and a matching dump with trailing `FF` padding, including the supplied 32 MiB dump. It
 stores a normalized copy and leaves the selected source unchanged. Extract `.7z` or `.zip` archives first; the ROM
 is supplied separately.
 
 This is an initial test build. Compilation and packaging passed; see [the verification report](docs/build-status.md)
 for startup and gameplay limits.
+The user confirmed that the full-height widescreen fix removes the unwanted bars.
 The user reached smooth, controllable gameplay on native Windows using Vulkan on an AMD Radeon 780M. The supplied
 report confirms Vulkan initialization and a clean exit after about 67 seconds. DirectX 12 had failed after the title
 spiral on that setup. For further failures, use [the session-log instructions](docs/crash-diagnostics.md).
