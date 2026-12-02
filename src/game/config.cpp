@@ -59,7 +59,7 @@ void dq::init_config() {
     general_options.has_rumble_strength = true;
     dq::add_newscast_option(recompui::config::create_general_tab(general_options));
     recompui::config::create_controls_tab();
-    recompui::config::create_graphics_tab();
+    dq::add_letterbox_option(recompui::config::create_graphics_tab());
     recompui::config::create_sound_tab();
     recompui::config::create_mods_tab();
     recompui::config::finalize();

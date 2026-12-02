@@ -25,11 +25,12 @@ Android build or a minimum device specification. Vulkan feature support and driv
 ## Further work
 
 1. Keep the ordinary Windows EXE on the verified Vulkan path and validate longer gameplay, audio, saving and loading.
-2. Audit the existing widescreen and HUD patches in actual levels, menus, transitions and cutscenes. The source
+2. Validate the new full-height letterbox option on hardware, then audit the existing widescreen and HUD patches in actual levels, menus, transitions and cutscenes. The source
    already contains widescreen support; identify visible defects before replacing it.
 3. Validate the existing Auto-resolution, scaling, MSAA and downsampling options, then improve resolution controls.
 4. Redesign the launcher and settings menu with clear navigation, controller focus and useful graphics choices.
 5. Add requested shader effects with explicit controls and performance checks, then carry them through Linux and
    Android validation. Android's GPU budgets will need separate presets and tests.
 
-These are planned changes, not features completed by the Vulkan-default update.
+The Vulkan-default update and the targeted letterbox-overlay option are implemented. The broader audits and new
+visual/menu features above remain planned work.

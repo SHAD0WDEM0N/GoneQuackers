@@ -23,6 +23,9 @@ namespace dq {
     void add_newscast_option(recomp::config::Config& general);
     void newscast_input(uint16_t buttons);
 
+    // Original screen-covering bars or the full rendered height in widescreen.
+    void add_letterbox_option(recomp::config::Config& graphics);
+
     // Maps the main and support segments at the addresses the game reads them to (register_overlays.cpp), before the
     // game runs.
     void map_code_sections();

@@ -131,6 +131,14 @@ func = "func_80093B8C"
 before_vram = 0x800940E8
 text = "{ void dq_widen_cull_planes(uint8_t*, gpr); dq_widen_cull_planes(rdram, ctx->r16); }"
 
+# The game's letterbox overlay, not the camera: the two FILLRECTs are complete
+# at a2 + 0 and +8 here. Widescreen may hide just those commands while retaining
+# all surrounding state and the routine's menu countdown (src/game/widescreen.cpp).
+[[patches.hook]]
+func = "func_8008EC5C"
+before_vram = 0x8008EE6C
+text = "{ void dq_letterbox_rectangles(uint8_t*, gpr); dq_letterbox_rectangles(rdram, ctx->r6); }"
+
 # The 2D drawer, func_80091C5C, writes a scaled texture rectangle's command (at a1) from its rectangle struct (s1) at
 # 0x8009268C, where src/game/widescreen.cpp makes a full-screen one (the fades) span the screen so RT64 stretches it
 # across a wide picture, and keeps the tiles of a big image (the title logo's) from overlapping and their texture

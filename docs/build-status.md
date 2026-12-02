@@ -107,6 +107,11 @@ process survival; their black screenshots, also seen with the old EXE as a contr
 
 ## Remaining validation
 
+The direct-launch Vulkan build was subsequently confirmed working by the user, who reported persistent black bars
+during gameplay. A targeted, optional widescreen overlay patch is implemented in `src/game/widescreen.cpp` and
+`us.toml`; see [`letterbox-fix.md`](letterbox-fix.md). The actual bar-drawing routine passes nine regression cases
+both natively and as a Windows proof under Wine. Visual hardware validation of that new overlay change is pending.
+
 The complete Windows application is built and packaged. A short native Windows hardware gameplay and controls test
 has passed with Vulkan. Extended gameplay, real audio details, save/load and a complete playthrough still need
 validation. The DirectX 12 failure is a separate unresolved path; no second player executable is planned.

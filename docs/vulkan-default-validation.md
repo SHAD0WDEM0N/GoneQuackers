@@ -31,5 +31,6 @@ Before this default-selection change, the user tested the same game code with `-
 confirmed Vulkan initialization, a roughly 67-second session, exit status 0 and no matching Windows crash event.
 DirectX 12 had exited after the title spiral on that computer; its precise cause remains unresolved.
 
-The new EXE still needs a native Windows run to confirm the direct-launch experience on that hardware. Extended
-gameplay, save/load, detailed audio checks, Linux hardware coverage and Android remain separate validation work.
+The user subsequently confirmed the direct-launch build works and reaches gameplay, while reporting persistent
+top/bottom bars. The separate letterbox-overlay change and its validation are described in `docs/letterbox-fix.md`.
+Extended gameplay, save/load, detailed audio checks, Linux hardware coverage and Android remain separate work.

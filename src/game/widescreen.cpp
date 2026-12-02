@@ -13,10 +13,33 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <cstdio>
+#include <string>
+#include <vector>
 
 #include "recomp.h"
+#include "ddgq.h"
+#include "letterbox.h"
 #include "ultramodern/config.hpp"
+#include "recompui/config.h"
 #include "recompui/recompui.h"
+
+namespace {
+    enum class LetterboxBars : uint32_t { Original, Hide };
+    const std::string letterbox_option = "letterbox_bars";
+}
+
+void dq::add_letterbox_option(recomp::config::Config& graphics) {
+    const std::vector<recomp::config::ConfigOptionEnumOption> options = {
+        { LetterboxBars::Hide, "Hide", "Hide in widescreen" },
+        { LetterboxBars::Original, "Original", "Original" },
+    };
+    graphics.add_enum_option(letterbox_option, "Letterbox Bars",
+        "<b>Hide in widescreen:</b> removes the game's top and bottom black overlays during gameplay and cinematics. "
+        "Reveals the rendered scene without zooming or stretching it."
+        "<br/><b>Original:</b> keeps the game's original bars. The 4:3 aspect ratio always keeps them.",
+        options, LetterboxBars::Hide);
+}
 
 // How many times wider than 4:3 RT64 draws the 3D: the window's aspect ratio with Expand, 16:9 with Manual (RT64's
 // aspectTarget, which RecompFrontend leaves at its default), 1 with Original. RT64 never draws narrower than 4:3.
@@ -38,6 +61,23 @@ static float widescreen_scale() {
             break;
     }
     return std::max(1.0f, target / (4.0f / 3.0f));
+}
+
+// func_8008EC5C draws bars over an already rendered scene. Its script stores the
+// top/bottom percentages independently of the camera viewport. Change only the
+// two completed FILLRECT commands at 0x8008EE6C, not the script's state flags,
+// surrounding display-list setup, or menu countdown. Applies to cinematics too;
+// Graphics > Letterbox Bars can restore their original framing.
+extern "C" void dq_letterbox_rectangles(uint8_t* rdram, gpr commands) {
+    const bool hide = std::get<uint32_t>(recompui::config::get_graphics_config().get_option_value(letterbox_option)) ==
+        static_cast<uint32_t>(LetterboxBars::Hide);
+    if (dq::hide_letterbox_rectangles(&MEM_W(0, commands), widescreen_scale() > 1.0f, hide)) {
+        static bool logged = false;
+        if (!logged) {
+            fprintf(stderr, "Widescreen letterbox: hiding the game's top/bottom overlays.\n");
+            logged = true;
+        }
+    }
 }
 
 static float load_f32(uint8_t* rdram, gpr addr) {

@@ -19,6 +19,10 @@ existing saved Auto settings. Launch the EXE normally; a command script is unnec
 are respected. DirectX 12 remains in the underlying renderer for development comparisons, with no separate player
 executable or download.
 
+For a full-height widescreen view, use **Graphics > Aspect Ratio > Expand** and **Letterbox Bars > Hide in widescreen**
+(the default). This removes the game's top/bottom black overlays during gameplay and cinematics without zooming or
+stretching the image. Choose **Original** to retain the bars. The 4:3 view keeps its original framing.
+
 Choose **Load ROM**, select the extracted USA ROM (`.z64`, `.n64` or `.v64`), then **Start Game**. The launcher accepts
 the canonical 20 MiB image and a matching dump with trailing `FF` padding, including the supplied 32 MiB dump. It
 stores a normalized copy and leaves the selected source unchanged. Extract `.7z` or `.zip` archives first; the ROM
