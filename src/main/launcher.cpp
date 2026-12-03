@@ -1,6 +1,7 @@
 // Native adaptation of the user's GoneQuackers HTML design. RmlUi elements,
 // bundled vector art and fonts; frame-based transforms avoid per-frame layout.
 // Actions use the existing frontend; the application owns game-session lifetime.
+// The duck click plays its original call without the generic confirmation tone.
 #include "ddgq.h"
 #include "startup_trace.h"
 #include "session_host.h"
@@ -257,7 +258,13 @@ void dq::init_launcher(recompui::LauncherMenu* menu, bool menu_page) {
     badge->set_left(50,Unit::Percent);badge->set_translate_2D(-50,0,Unit::Percent);badge->set_text_align(TextAlign::Center);
     badge->set_background_color(panel);badge->set_border_color(gold);badge->set_border_width(1);badge->set_border_radius(25);badge->set_padding(10);
     auto* duck_button=context.create_element<GameOption>(title_layer,"",[]{burst_at=now();dq::launcher_sound(3);},GameOptionsMenuLayout::Center);
-    style_button(duck_button,true);place(duck_button,50,610,185,185);duck_button->set_left(50,Unit::Percent);
+    style_button(duck_button,true);
+    // The duck's own call replaces the generic confirm beep.
+    duck_button->set_event_callback([](const Event& e) {
+        if(e.type==EventType::Focus && std::get<EventFocus>(e.variant).active)dq::launcher_sound(0);
+        return false;
+    });
+    place(duck_button,50,610,185,185);duck_button->set_left(50,Unit::Percent);
     duck_button->set_pointer_events(PointerEvents::Auto);
     duck_button->set_translate_2D(-50,0,Unit::Percent);duck_button->set_border_radius(100);duck_button->set_background_color({26,72,167,255});
     emblem=art(context,duck_button,"duck");place(emblem,25,25,130,130);

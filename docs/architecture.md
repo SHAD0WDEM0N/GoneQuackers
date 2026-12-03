@@ -167,6 +167,14 @@ the Start action remains disabled until the previous game/save threads have ende
 preferences reload from the existing config paths. No ROM/pak copying or in-process global-state reset is needed.
 Graphics reload substitutes the host's current window mode before callbacks apply the session's saved options;
 applying the child viewport's Windowed value first would visibly toggle the retained fullscreen host.
+While the host root is foreground and the viewport visible, the worker repairs native/SDL child focus if a mouse
+handover focuses the parent without an activation transition. Other foreground applications and Return do not
+trigger this repair.
+The settings header labels the session action Return to Launcher. A pending return survives the shared graphics
+Apply/Discard prompt and opens its own confirmation only after settings are closed. Prompt actions hide the old
+prompt and clear both old callbacks before invoking an action, allowing another prompt to open safely.
+The prompt root handles Back/Toggle (B/View or Escape) through its visible cancel choice; buttonless notifications
+remain open until their operation completes.
 Cancel restores settings; unapplied graphics changes resolve before the Return confirmation. Desktop quit is
 forwarded to the game while it runs, and ends the host after a clean game exit. A nonzero game exit retains the
 launcher with an error. A kill-on-close Job Object prevents an orphan game if the host ends unexpectedly.
@@ -214,3 +222,13 @@ event loop suspends/clears launcher audio as a session begins, even while launch
 first game-audio submission also suspends it for direct/single-process boots. Repeated inactive updates never clear
 game-owned samples. The stream retains its position on return and fades in over 50 ms. Game workers do not open
 the theme. A missing or incompatible theme logs a warning and retains UI effects. Web playback is unchanged.
+The duck uses an original procedural reed call with falling pitch, nasal formants and breath noise. Its mono PCM is
+created once when launcher audio initializes, then mixed through the existing queue. Duck clicks restart one voice,
+without a second confirmation tone. SFX off and Main Volume apply; muting only theme music retains the quack.
+
+Mouse, keyboard and controller remain enabled together. The last actual menu interaction controls cursor visibility
+and button hints only. Focus mode changes before dispatch so switching device does not cancel a mouse-down or lose
+the first controller activation. Controller menu keys receive key-up events; only directions repeat. Stick navigation
+stores the pressed direction and releases it on neutral (the neutral sample's sign cannot identify Up or Left).
+A stick held across a menu transition must centre before navigating the next menu. Gameplay continues to combine
+keyboard and controller profiles; this does not add a free mouse camera to the original fixed-camera game.

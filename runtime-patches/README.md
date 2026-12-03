@@ -25,6 +25,9 @@ file per submodule, `<submodule>-<n>-<what>.patch`, numbered after that submodul
   from that choice, ignores obsolete saved HUD placement, and extends downsampling quality to 8x.
 - `RecompFrontend-5-lightweight-launcher.patch`: an opt-in UI-only renderer profile uses a small, non-MSAA dummy
   VI without N64 raster workloads. The first menu no longer waits on game ubershaders; game workers keep full quality.
+- `RecompFrontend-6-menu-input-return.patch`: preserves Return through an Apply/Discard prompt, labels the session
+  exit, hides finished prompts before callbacks, releases controller menu keys and negative stick directions, and
+  switches focus/cursor before handling the latest mouse, keyboard or controller interaction. Only directions repeat.
 - `rt64-1-cpu-writes-into-a-shown-framebuffer.patch`: what the CPU writes into the framebuffer the VI shows reaches
   the screen. A present carrying those writes shows that framebuffer, not the frames RT64 interpolated from the list that
   drew it, which don't hold them: with MSAA (2x by default) every frame shown at the display's rate came from those. A

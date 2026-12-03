@@ -2,7 +2,9 @@
 // decoder. A sleeping audio thread mixes music/effects into short SDL chunks;
 // file reads and decoding never run on the UI or game-audio threads. The game
 // takes exclusive ownership of the same output when the launcher is suspended.
+// The duck uses a precomputed original reed/formant call instead of a UI tone.
 #include "launcher_audio.h"
+#include "quack_sound.h"
 #ifndef __EMSCRIPTEN__
 #define STB_VORBIS_NO_PUSHDATA_API
 #include "stb/stb_vorbis.c"
@@ -26,6 +28,10 @@ stb_vorbis* theme{};
 bool active=false, stopping=false;
 float volume=0.55f, gain=0;
 std::vector<Voice> voices;
+std::vector<float> quack;
+size_t effect_frames(int effect) {
+    return effect == 3 ? quack.size() : static_cast<size_t>((effect == 1 ? .17 : .07) * rate);
+}
 
 void stream_theme(float* samples) {
     int filled=0;
@@ -61,12 +67,15 @@ void run() {
             for(int channel=0;channel<channels;channel++)samples[frame*channels+channel]*=gain;
             float effect_sample=0;
             for(auto& voice:voices) {
-                const double duration=voice.effect==3?0.32:voice.effect==1?0.17:0.07;
-                const size_t frames=static_cast<size_t>(duration*rate);
+                const size_t frames=effect_frames(voice.effect);
                 if(voice.frame>=frames)continue;
+                if(voice.effect==3) {
+                    effect_sample+=quack[voice.frame++]*voice.volume;
+                    continue;
+                }
+                const double duration=voice.effect==1?0.17:0.07;
                 const double t=static_cast<double>(voice.frame)/rate;
-                const double frequency=voice.effect==3?260.0+70.0*std::sin(t*80.0):
-                    voice.effect==1?(voice.frame<frames/2?523.25:783.99):620.0;
+                const double frequency=voice.effect==1?(voice.frame<frames/2?523.25:783.99):620.0;
                 const double envelope=std::min(1.0,t/0.008)*(1.0-t/duration);
                 effect_sample+=static_cast<float>(std::sin(t*frequency*6.283185307179586)*envelope*0.07)*voice.volume;
                 voice.frame++;
@@ -77,7 +86,7 @@ void run() {
             }
         }
         std::erase_if(voices,[](const Voice& voice){
-            return voice.frame>=static_cast<size_t>((voice.effect==3?0.32:voice.effect==1?0.17:0.07)*rate);
+            return voice.frame>=effect_frames(voice.effect);
         });
         if(SDL_QueueAudio(output,samples.data(),chunk_bytes)!=0) {
             fprintf(stderr,"Launcher audio: queue failed: %s\n",SDL_GetError());active=false;
@@ -103,6 +112,7 @@ void dq::launcher_audio::initialize(SDL_AudioDeviceID device,const char* path) {
             stb_vorbis_close(theme);theme=nullptr;
         } else fprintf(stderr,"Launcher theme: loaded %s (%.2f seconds, streamed)\n",path,stb_vorbis_stream_length_in_seconds(theme));
     } else fprintf(stderr,"Launcher theme: unavailable (%s, decoder error %d); UI effects remain available\n",path,error);
+    quack=dq::make_quack(rate);
     output=device;stopping=false;active=false;gain=0;voices.clear();
     mixer=std::thread(run);
 }
@@ -123,7 +133,10 @@ void dq::launcher_audio::set_volume(float value) {
 void dq::launcher_audio::play_effect(int effect,float effect_volume) {
     if(!mutex)return;
     Lock lock;
-    if(!output||!active||voices.size()>=8)return;
+    if(!output||!active)return;
+    // Repeated duck clicks restart one call, rather than stacking loud voices.
+    if(effect==3)std::erase_if(voices,[](const Voice& voice){return voice.effect==3;});
+    if(voices.size()>=8)return;
     voices.push_back({effect,0,std::clamp(effect_volume,0.0f,1.0f)});SDL_CondSignal(wake);
 }
 void dq::launcher_audio::shutdown() {

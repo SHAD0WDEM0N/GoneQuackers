@@ -2,6 +2,7 @@
 // The UI/window/renderer survive Return; only the game worker ends. No shell,
 // extra executable, save copying, or in-process runtime reset is involved.
 // Preserve queued SDL device connections when installing the window input gate.
+// Menu-requested returns are logged separately from automatic session smoke checks.
 #include "session_host.h"
 #include <atomic>
 #include <mutex>
@@ -86,7 +87,11 @@ void sync_worker_focus() {
     // viewport receives native SetFocus but is never activated as a top-level
     // window. Mirror its host's activation so held keys and mouse coordinates
     // have the same SDL focus state as event-driven menu shortcuts.
-    if(previous!=int(focused)) {
+    // Clicking an embedded viewport can focus its parent without changing the
+    // foreground root. Repair that handover as well as activation transitions.
+    const bool repair = focused && (GetFocus()!=viewport || SDL_GetKeyboardFocus()!=sdl_window);
+    if(previous!=int(focused) || repair) {
+        if(repair && previous==int(focused))fprintf(stderr,"Viewport focus: repairing embedded input handover\n");
         if(focused)SetFocus(viewport);
         SendMessageW(viewport,WM_ACTIVATE,focused?WA_ACTIVE:WA_INACTIVE,0);
         fprintf(stderr,"Viewport focus: active=%d SDL=%d\n",focused,SDL_GetKeyboardFocus()==sdl_window);
@@ -365,7 +370,9 @@ void dq::session::ui_tick() {
         {std::lock_guard lock(request_mutex);requested_mode={};active=true;launch_pending=true;}
     }
 }
-void dq::session::request_return(){return_pending=true;}
+void dq::session::request_return(){
+    fprintf(stderr,"Session return requested: game menu\n");return_pending=true;
+}
 int dq::session::exit_code(){return smoke_failed?1:0;}
 void dq::session::shutdown(){release_session();}
 #else
