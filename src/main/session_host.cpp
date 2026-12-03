@@ -1,6 +1,7 @@
 // Persistent Windows launcher and isolated game sessions in its client area.
 // The UI/window/renderer survive Return; only the game worker ends. No shell,
 // extra executable, save copying, or in-process runtime reset is involved.
+// Preserve queued SDL device connections when installing the window input gate.
 #include "session_host.h"
 #include <atomic>
 #include <mutex>
@@ -11,6 +12,7 @@
 #include <stdexcept>
 #include <cstdint>
 #include "recompinput/input_events.h"
+#include "common/rt64_sdl_event_filter.h"
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
@@ -228,7 +230,7 @@ void dq::session::window_created(SDL_Window* window) {
         sync_worker_focus();
         fprintf(stderr,"Session viewport: pid=%lu hwnd=%p parent=%p\n",GetCurrentProcessId(),child,GetParent(child));
     }
-    if(host_mode||worker_mode)SDL_SetEventFilter(event_filter,nullptr);
+    if(host_mode||worker_mode)RT64::SetSDLEventFilterPreservingEvents(event_filter,nullptr);
 }
 void dq::session::tick() {
     if(worker_mode) {

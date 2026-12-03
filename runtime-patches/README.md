@@ -36,3 +36,5 @@ file per submodule, `<submodule>-<n>-<what>.patch`, numbered after that submodul
 - `rt64-2-desktop-cross-host-tools.patch`: Linux-to-Windows builds run the native shader compiler and can import a
   native `file_to_c` helper. Windows SDK header and import-library names use their correct casing so a case-sensitive
   build host can resolve them. Native Windows builds retain the same renderer and runtime behavior.
+- `rt64-3-preserve-sdl-events.patch`: shares a queue-preserving SDL filter installer with the Windows session host.
+  SDL's filter replacement otherwise discards startup controller connections before the frontend can open the pads.

@@ -187,6 +187,14 @@ foreground root window. Ordinary top-level focus behavior is unchanged. The host
 input shortcuts as well as queued UI events while the game runs, preventing hidden launcher settings from
 opening behind it. `GQ_TRACE_GAME_INPUT=1` logs event/polled/N64 input changes for diagnosis; it is off by default.
 
+SDL 2.30.3's `SDL_SetEventFilter` discards its pending event queue. Joystick initialization queues
+`SDL_CONTROLLERDEVICEADDED` for pads already connected; the session host and RT64 install their filters later,
+before the frontend necessarily opens them. SDL can therefore report a controller while no controller state is
+registered for gameplay or menus. Both sites use `RT64::SetSDLEventFilterPreservingEvents` from `rt64-3-*` to drain
+and restore pending events around filter replacement. The callback chain and active-host input gate are retained.
+`--controller-check` uses SDL's virtual gamepad and the real frontend/profile path to exercise startup connections,
+buttons/axes, D-pad movement, UI events, releases and reconnects in a fresh portable folder without saves.
+
 Windows uses the same executable path, an encoded mod-mode argument, native event handles and CreateProcessW
 without a shell or inherited handles. Game and launcher diagnostics use separate session/launcher log files.
 They live under LocalAppData/GoinQuackersRecompiled/logs, or a portable release's logs/ directory.

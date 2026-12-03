@@ -3,6 +3,7 @@
 // launcher_audio.cpp streams menu music and effects through the existing SDL output.
 // --qa-plan opts into isolated, state-checked game tests (game_qa.h).
 // --startup-smoke measures a real launcher frame and exits without starting a game.
+// --controller-check exercises SDL's virtual pad through real event/profile mappings.
 // The natives the patches call are recomp_api.cpp, the settings config.cpp.
 
 #include <cstdio>
@@ -64,6 +65,7 @@ extern char** environ;
 #include "launcher_audio.h"
 #include "game_qa.h"
 #include "graphics_qa.h"
+#include "controller_qa.h"
 #include "startup_trace.h"
 #include "librecomp/game.hpp"
 #include "librecomp/mods.hpp"
@@ -82,7 +84,7 @@ extern char** environ;
 #include "window_icon_bmp.h"
 #endif
 
-const std::string version_string = "0.1.18";
+const std::string version_string = "0.1.19";
 
 template<typename... Ts>
 void exit_error(const char* str, Ts ...args) {
@@ -110,6 +112,13 @@ ultramodern::gfx_callbacks_t::gfx_data_t create_gfx() {
     }
 
     fprintf(stdout, "SDL Video Driver: %s\n", SDL_GetCurrentVideoDriver());
+    const int controllers = SDL_NumJoysticks();
+    fprintf(stderr, "Controller discovery: devices=%d\n", controllers);
+    for (int i=0;i<controllers;i++) {
+        const char* name=SDL_JoystickNameForIndex(i);
+        fprintf(stderr,"Controller discovery: index=%d gamepad=%d name=%s\n",
+            i,SDL_IsGameController(i),name?name:"unnamed");
+    }
     return {};
 }
 
@@ -666,6 +675,7 @@ int main(int argc, char** argv) {
     fprintf(stderr, "Game version: %s\n", version_string.c_str());
     std::optional<ultramodern::renderer::GraphicsApi> graphics_api_override;
     bool graphics_check = false;
+    bool controller_check = false;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--game-session") == 0 && i+3<argc) {
             i+=3;autoboot=true;
@@ -678,6 +688,9 @@ int main(int argc, char** argv) {
         }
         else if (strcmp(argv[i], "--graphics-check") == 0) {
             graphics_check = true;
+        }
+        else if (strcmp(argv[i], "--controller-check") == 0) {
+            controller_check = true;
         }
         else if (strcmp(argv[i], "--boot") == 0) {
             autoboot = true;
@@ -787,8 +800,12 @@ int main(int argc, char** argv) {
 
     dq::init_config();
     dq::startup_mark("settings ready");
-    if (graphics_check) {
-        const int result = dq::qa::check_graphics();
+    if (graphics_check || controller_check) {
+        int result;
+        if (controller_check) {
+            create_gfx();
+            result = dq::qa::check_controller([](){create_window({});});
+        } else result = dq::qa::check_graphics();
         SDL_Quit();
 #ifndef __EMSCRIPTEN__
         NFD_Quit();

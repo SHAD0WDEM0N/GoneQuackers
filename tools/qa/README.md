@@ -23,6 +23,13 @@ schema and save/apply callbacks: no HUD option, all three aspects, derived HUD a
 original resolutions. It restores the prior settings and exits before GPU/game startup. It does not benchmark
 rendering at 8x.
 
+`GoinQuackersRecompiled.exe --controller-check` requires a fresh portable test folder without saves or physical
+controllers. It attaches an SDL virtual gamepad before the production window/filter setup, then exercises the real
+frontend's controller-open events, N64 profile mappings and launcher event queue. It checks A/Start, left-stick
+axes, D-pad movement, releases, disconnect and reconnect with another filter replacement pending. It needs no ROM
+or GPU renderer and exits normally. This catches the SDL startup-event flush; it does not validate a physical USB,
+Bluetooth, XInput or HIDAPI transport. Normal launches never attach a virtual controller.
+
 The cases create AAA, restart and read it, create BBB while preserving AAA's note payload, restart and read both,
 and load the existing profile through Load Game before targeted coverage of `trail`. The trail case explicitly
 changes the engine's level request after the normal profile load. It sends stick/jump/pause/resume input and
