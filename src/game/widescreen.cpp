@@ -9,6 +9,7 @@
 // Nor does a plate or fade it draws in 3D just in front of the camera to cover the 4:3 screen (the newscast opens
 // behind one): RT64_STRETCH_SCREEN_COVERS stretches it across the picture (CMakeLists.txt).
 // The 2D rectangles' hook also joins a big image's tiles, which show their seams upscaled at any aspect.
+// Letterbox overlays are a separate preference: Hide reveals full height at 4:3 too.
 
 #include <algorithm>
 #include <cmath>
@@ -31,13 +32,13 @@ namespace {
 
 void dq::add_letterbox_option(recomp::config::Config& graphics) {
     const std::vector<recomp::config::ConfigOptionEnumOption> options = {
-        { LetterboxBars::Hide, "Hide", "Hide in widescreen" },
+        { LetterboxBars::Hide, "Hide", "Hide" },
         { LetterboxBars::Original, "Original", "Original" },
     };
     graphics.add_enum_option(letterbox_option, "Letterbox Bars",
-        "<b>Hide in widescreen:</b> removes the game's top and bottom black overlays during gameplay and cinematics. "
+        "<b>Hide:</b> removes the game's top and bottom black overlays during gameplay and cinematics in every aspect ratio. "
         "Reveals the rendered scene without zooming or stretching it."
-        "<br/><b>Original:</b> keeps the game's original bars. The 4:3 aspect ratio always keeps them.",
+        "<br/><b>Original:</b> keeps the game's original cinematic bars.",
         options, LetterboxBars::Hide);
 }
 
@@ -71,10 +72,10 @@ static float widescreen_scale() {
 extern "C" void dq_letterbox_rectangles(uint8_t* rdram, gpr commands) {
     const bool hide = std::get<uint32_t>(recompui::config::get_graphics_config().get_option_value(letterbox_option)) ==
         static_cast<uint32_t>(LetterboxBars::Hide);
-    if (dq::hide_letterbox_rectangles(&MEM_W(0, commands), widescreen_scale() > 1.0f, hide)) {
+    if (dq::hide_letterbox_rectangles(&MEM_W(0, commands), hide)) {
         static bool logged = false;
         if (!logged) {
-            fprintf(stderr, "Widescreen letterbox: hiding the game's top/bottom overlays.\n");
+            fprintf(stderr, "Letterbox: hiding the game's top/bottom overlays.\n");
             logged = true;
         }
     }

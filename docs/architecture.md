@@ -117,6 +117,10 @@ finding that explains the game's code goes here or beside that code.
   drawn in 3D just in front of the camera, sized to the 4:3 screen, which `RT64_STRETCH_SCREEN_COVERS` stretches across
   the picture. `CMakeLists.txt` sets all three options. `widescreen.cpp` also joins the title logo's overlapping tiles
   at every aspect, each tile's clear edge given its neighbour's texels, which upscaled showed their seams.
+  Original (4:3), Expand and fixed 16:9 also determine the HUD's RT64 anchors; there is no independent HUD option.
+  Obsolete saved HUD placement is ignored. The game's top/bottom overlays are independent of presentation aspect:
+  Letterbox Bars Hide removes them at 4:3 too, revealing full height without stretching. Original bars restores them.
+  Downsampling Quality supports Off, 2x, 4x and 8x for Original/Original 2x output; Auto matches the display instead.
 - **Render to RAM.** RT64's exact copy of each frame into RDRAM, on the page too (`main.cpp` says why): the scene
   transition's spiral is the CPU's writes into the frame the RDP drew, after it is drawn, so neither off nor the copy a
   list late fits.
@@ -167,6 +171,14 @@ Cancel restores settings; unapplied graphics changes resolve before the Return c
 forwarded to the game while it runs, and ends the host after a clean game exit. A nonzero game exit retains the
 launcher with an error. A kill-on-close Job Object prevents an orphan game if the host ends unexpectedly.
 
+The retained Windows launcher uses the optional UI-only renderer profile in `RecompFrontend-5-*`. Its small dummy
+VI is presented from zeroed host RAM and the native UI is drawn at window resolution; it submits no N64 RDP fill.
+The old dummy fill entered RT64's fullSync, which waits for all game ubershaders before the first menu could update.
+The host clamps only its own renderer's MSAA, downsampling and precision; saved preferences and the game worker's
+renderer retain their selected quality. Background shader creation and shutdown still have their normal lifetime.
+`--startup-smoke` exits three seconds after the first launcher UI update; `GQ_LAUNCHER_FULL_QUALITY=1` is an opt-in
+comparison path. Startup milestones distinguish renderer setup from the first UI update; they exclude OS loader time.
+
 The Windows worker mirrors its host's activation with native focus and WM_ACTIVATE. SDL 2.30.3's stock
 WIN_UpdateFocus accepts only the foreground top-level HWND, so a WS_CHILD viewport can receive key events
 while its polled keyboard state remains unfocused. The pinned SDL runtime build applies
@@ -177,6 +189,7 @@ opening behind it. `GQ_TRACE_GAME_INPUT=1` logs event/polled/N64 input changes f
 
 Windows uses the same executable path, an encoded mod-mode argument, native event handles and CreateProcessW
 without a shell or inherited handles. Game and launcher diagnostics use separate session/launcher log files.
+They live under LocalAppData/GoinQuackersRecompiled/logs, or a portable release's logs/ directory.
 Direct diagnostic `--boot` runs retain their original single-process behavior. Linux retains its previous
 restart-based return using posix_spawn; this Windows viewport host is not an Android or Linux UI implementation.
 

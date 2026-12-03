@@ -3,8 +3,9 @@
 Extract the diagnostic ZIP into a new folder and keep its EXE, DLLs, PDB and map together. Run
 `GoinQuackersRecompiled.exe`, load the supported ROM if needed, then reproduce the failure.
 
-The application writes `GoinQuackers-session.log` beside the EXE. If that folder is read-only, the fallback is
-`%LOCALAPPDATA%\GoinQuackersRecompiled\GoinQuackers-session.log`. It keeps the previous launch as
+The application writes `GoinQuackers-session.log` under `%LOCALAPPDATA%\GoinQuackersRecompiled\logs`.
+Portable mode uses `logs/` beside the EXE, which is also the fallback if application data is unavailable.
+The retained launcher uses `GoinQuackers-launcher.log` in the same directory. It keeps the previous launch as
 `GoinQuackers-session.previous.log`. Copy the log after the failure before repeatedly relaunching.
 
 The log includes CPU features, display-adapter names, the audio backend, requested and selected graphics APIs,

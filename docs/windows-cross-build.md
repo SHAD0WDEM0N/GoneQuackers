@@ -37,7 +37,10 @@ bash tools/build_windows_cross.sh \
 
 The Windows toolchain is `cmake/windows-msvc-cross.cmake`. It creates a clang-cl alias for the Linux compiler and uses lld-link to embed the executable manifest directly, avoiding Windows-only `mt.exe`. Native helper programs are passed through `DQ_HOST_N64RECOMP` and `RT64_HOST_FILE_TO_C`; they do not require Wine during compilation. RT64 uses Linux DXC to generate both Windows DXIL and Vulkan SPIR-V shaders, while the package carries the Windows DXC DLLs needed at runtime.
 
-The result is `out/GoneQuackers-windows-x64.zip`, with the game executable, SDL2/DXC DLLs, launcher assets, configuration, license, attribution and `BUILD.json` file hashes. `--redist-dir` includes the ten x64 runtime DLLs from the official Microsoft Visual C++ Redistributable. Without it, the user must install that redistributable on Windows. The directory must contain `concrt140.dll`, `msvcp140.dll`, `msvcp140_1.dll`, `msvcp140_2.dll`, `msvcp140_atomic_wait.dll`, `msvcp140_codecvt_ids.dll`, `vccorlib140.dll`, `vcruntime140.dll`, `vcruntime140_1.dll` and `vcruntime140_threads.dll`.
+The result is `out/GoneQuackers-windows-x64.zip`, with the game executable, SDL2/DXC DLLs, launcher assets,
+configuration, `licenses/` and `support/BUILD.json` file hashes. `--redist-dir` includes the required import closure
+from Microsoft's official x64 redistributable: `msvcp140.dll`, `msvcp140_atomic_wait.dll`, `vcruntime140.dll` and
+`vcruntime140_1.dll`. Without it, the user must install that redistributable on Windows.
 
 An existing complete build can be repackaged independently:
 
@@ -49,4 +52,9 @@ python3 tools/package_windows.py --build-dir build/windows-msvc \
 
 The packager checks x64 PE headers and reads only the explicit application files and launcher assets. It never includes the ROM or generated game-code source. Compilation, packaging and successful Wine startup are distinct checks; test the title screen, a level, controls, audio and saving on native Windows before judging the game complete.
 
-`--source-ref` records the corresponding full published GitLab commit SHA in `BUILD.json`, alongside the local Git commit and whether the tracked working tree contained changes. This keeps a GitLab source import's revision distinct from its original upstream Git history. `--report` includes a Markdown, text or JSON build/playtest report. Every packaged file, including that report, has a SHA-256 in the build metadata. The wrapper forwards both options to the packager.
+`--source-ref` records the corresponding full published GitLab commit SHA in `support/BUILD.json`, alongside the
+local Git commit and whether the tracked working tree contained changes. This keeps a GitLab source import's
+revision distinct from its original upstream Git history. `--include-diagnostics` adds PDB/MAP symbols and diagnostic
+scripts; with it, `--report` adds a Markdown, text or JSON playtest report under `support/`. Player packages exclude
+these files. Every payload has a SHA-256 in the build metadata. The wrapper forwards source-ref and report; invoke
+the packager directly for a diagnostic bundle.

@@ -50,5 +50,5 @@ full-height widescreen fix removed the unwanted black bars. Those reports concer
 this launcher update retains that renderer and game patch.
 
 Windows executable SHA-256: `54756b980f58c3449e47a211822d122de2d8ba20ba41c9f111963aed707d0ed7`.
-The final ZIP's BUILD.json records source provenance and hashes of all payload files. ROM data and test
+The final ZIP's support/BUILD.json records source provenance and hashes of all payload files. ROM data and test
 profiles are excluded. Keep all extracted assets and DLLs beside GoinQuackersRecompiled.exe.

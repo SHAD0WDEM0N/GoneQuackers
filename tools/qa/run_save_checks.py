@@ -40,7 +40,9 @@ def main():
         command = ([str(args.launcher.resolve())] if args.launcher else []) + [str(exe), *flags]
         with (reports / (case + "-process.log")).open("wb") as output:
             completed = subprocess.run(command, cwd=game, stdout=output, stderr=subprocess.STDOUT, timeout=300)
-        log = game / ("GoinQuackers-launcher.log" if case == "return-sessions" else "GoinQuackers-session.log")
+        log_name = "GoinQuackers-launcher.log" if case == "return-sessions" else "GoinQuackers-session.log"
+        log = game / "logs" / log_name
+        if not log.is_file(): log = game / log_name  # Older diagnostic packages.
         shutil.copy2(log, reports / (case + "-session.log"))
         text = log.read_text(errors="replace")
         marker = "SESSION_SMOKE_PASS cycles=2" if case == "return-sessions" else "QA_PASS "

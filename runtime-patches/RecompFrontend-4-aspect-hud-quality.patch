@@ -1,0 +1,136 @@
+--- a/recompui/src/config/ui_config_tab_graphics.cpp
++++ b/recompui/src/config/ui_config_tab_graphics.cpp
+@@ -1,3 +1,4 @@
++// GoneQuackers: aspect ratio owns HUD placement; 8x quality is opt-in.
+ #include "librecomp/config.hpp"
+ #include "recompui/config.h"
+ #include "recompui/renderer.h"
+@@ -29,11 +30,13 @@
+             Off = 0,
+             X2 = 2,
+             X4 = 4,
++            X8 = 8,
+         };
+         static EnumOptionVector downsampling_options = {
+             {DownsamplingOption::Off, "Off"},
+             {DownsamplingOption::X2, "2x"},
+             {DownsamplingOption::X4, "4x"},
++            {DownsamplingOption::X8, "8x"},
+         };
+ 
+         static EnumOptionVector window_mode_options = {
+@@ -65,9 +68,9 @@
+         };
+ 
+         static EnumOptionVector aspect_ratio_options = {
+-            {ultramodern::renderer::AspectRatio::Original, "Original"},
++            {ultramodern::renderer::AspectRatio::Original, "Original", "Original (4:3)"},
+             {ultramodern::renderer::AspectRatio::Expand, "Expand"},
+-            // {ultramodern::renderer::AspectRatio::Manual, "Manual"},
++            {ultramodern::renderer::AspectRatio::Manual, "Manual", "16:9"},
+         };
+ 
+         static EnumOptionVector antialiasing_options = {
+@@ -87,12 +90,6 @@
+             {ultramodern::renderer::HighPrecisionFramebuffer::Auto, "Auto"},
+             {ultramodern::renderer::HighPrecisionFramebuffer::On, "On"},
+             {ultramodern::renderer::HighPrecisionFramebuffer::Off, "Off"},
+-        };
+-
+-        static EnumOptionVector hud_ratio_mode_options = {
+-            {ultramodern::renderer::HUDRatioMode::Original, "Original"},
+-            {ultramodern::renderer::HUDRatioMode::Clamp16x9, "Clamp16x9", "16:9"},
+-            {ultramodern::renderer::HUDRatioMode::Full, "Expand"},
+         };
+ 
+         static const std::string get_downsampling_details(ultramodern::renderer::Resolution res_option, DownsamplingOption ds_option) {
+@@ -105,13 +102,17 @@
+                         return "Rendered in 480p and scaled to 240p";
+                     } else if (ds_option == DownsamplingOption::X4) {
+                         return "Rendered in 960p and scaled to 240p";
++                    } else if (ds_option == DownsamplingOption::X8) {
++                        return "Rendered in 1920p and scaled to 240p";
+                     }
+                     return "";
+                 case ultramodern::renderer::Resolution::Original2x:
+                     if (ds_option == DownsamplingOption::X2) {
+                         return "Rendered in 960p and scaled to 480p";
+                     } else if (ds_option == DownsamplingOption::X4) {
+-                        return "Rendered in 4K and scaled to 480p";
++                        return "Rendered in 1920p and scaled to 480p";
++                    } else if (ds_option == DownsamplingOption::X8) {
++                        return "Rendered in 3840p and scaled to 480p";
+                     }
+                     return "";
+             }
+@@ -167,9 +168,12 @@
+             new_config.developer_mode = get_graphics_bool_value(graphics::options::developer_mode);
+             new_config.res_option = get_graphics_enum_value<ultramodern::renderer::Resolution>(graphics::options::res_option);
+             new_config.wm_option = get_graphics_enum_value<ultramodern::renderer::WindowMode>(graphics::options::wm_option);
+-            new_config.hr_option = get_graphics_enum_value<ultramodern::renderer::HUDRatioMode>(graphics::options::hr_option);
+             new_config.api_option = get_graphics_enum_value<ultramodern::renderer::GraphicsApi>(graphics::options::api_option);
+             new_config.ar_option = get_graphics_enum_value<ultramodern::renderer::AspectRatio>(graphics::options::ar_option);
++            new_config.hr_option = new_config.ar_option == ultramodern::renderer::AspectRatio::Original ?
++                ultramodern::renderer::HUDRatioMode::Original :
++                new_config.ar_option == ultramodern::renderer::AspectRatio::Manual ?
++                ultramodern::renderer::HUDRatioMode::Clamp16x9 : ultramodern::renderer::HUDRatioMode::Full;
+             new_config.msaa_option = get_graphics_enum_value<ultramodern::renderer::Antialiasing>(graphics::options::msaa_option);
+             new_config.rr_option = get_graphics_enum_value<ultramodern::renderer::RefreshRate>(graphics::options::rr_option);
+             new_config.hpfb_option = get_graphics_enum_value<ultramodern::renderer::HighPrecisionFramebuffer>(graphics::options::hpfb_option);
+@@ -255,7 +259,7 @@
+                 "Renders at a higher resolution and scales it down to the output resolution for increased quality. Only available in <recomp-color primary>Original</recomp-color> and <recomp-color primary>Original 2x</recomp-color> resolution."
+                 "<br />"
+                 "<br />"
+-                "Note: <recomp-color primary>4x</recomp-color> downsampling quality at <recomp-color primary>Original 2x</recomp-color> resolution may cause performance issues on low end devices, as it will cause the game to render <recomp-color warning>at almost 4k internal resolution</recomp-color>.",
++                "Higher quality uses more GPU memory and rendering time. <recomp-color primary>8x</recomp-color> renders at 1920p with Original, or 3840p with Original 2x. Output still fills the selected aspect ratio.",
+                 downsampling_options,
+                 DownsamplingOption::Off
+             );
+@@ -286,7 +290,7 @@
+             config.add_enum_option(
+                 graphics::options::ar_option,
+                 "Aspect Ratio",
+-                "Sets the horizontal aspect ratio. <recomp-color primary>Original</recomp-color> uses the game's original 4:3 aspect ratio. <recomp-color primary>Expand</recomp-color> will adjust to match the game window's aspect ratio.",
++                "<recomp-color primary>Original (4:3)</recomp-color> fits a 4:3 picture to the window height, with side borders on wide screens. <recomp-color primary>Expand</recomp-color> matches the window. <recomp-color primary>16:9</recomp-color> fits a fixed widescreen picture. HUD placement follows automatically. Letterbox Bars controls the game's cinematic overlays separately.",
+                 aspect_ratio_options,
+                 ultramodern::renderer::AspectRatio::Expand
+             );
+@@ -334,14 +338,6 @@
+             );
+ 
+             config.add_enum_option(
+-                graphics::options::hr_option,
+-                "HUD Placement",
+-                "Adjusts the placement of HUD elements to fit the selected aspect ratio. <recomp-color primary>Expand</recomp-color> will use the aspect ratio of the game's output window.",
+-                hud_ratio_mode_options,
+-                ultramodern::renderer::HUDRatioMode::Clamp16x9
+-            );
+-
+-            config.add_enum_option(
+                 graphics::options::api_option,
+                 "Graphics API",
+                 "Selects the graphics API to use.",
+--- a/recompui/src/renderer/rt64_render_context.cpp
++++ b/recompui/src/renderer/rt64_render_context.cpp
+@@ -173,16 +173,17 @@
+             break;
+     }
+ 
+-    switch (config.hr_option) {
++    // HUD anchors follow the actual picture, including old saved HUD settings.
++    switch (config.ar_option) {
+         default:
+-        case ultramodern::renderer::HUDRatioMode::Original:
++        case ultramodern::renderer::AspectRatio::Original:
+             application->userConfig.extAspectRatio = RT64::UserConfiguration::AspectRatio::Original;
+             break;
+-        case ultramodern::renderer::HUDRatioMode::Clamp16x9:
++        case ultramodern::renderer::AspectRatio::Manual:
+             application->userConfig.extAspectRatio = RT64::UserConfiguration::AspectRatio::Manual;
+             application->userConfig.extAspectTarget = 16.0/9.0;
+             break;
+-        case ultramodern::renderer::HUDRatioMode::Full:
++        case ultramodern::renderer::AspectRatio::Expand:
+             application->userConfig.extAspectRatio = RT64::UserConfiguration::AspectRatio::Expand;
+             break;
+     }

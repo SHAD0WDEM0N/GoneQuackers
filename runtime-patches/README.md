@@ -21,6 +21,10 @@ file per submodule, `<submodule>-<n>-<what>.patch`, numbered after that submodul
   Applications without the callback retain the existing quit behavior.
 - `RecompFrontend-3-external-game-session.patch`: optional game-launch delegation for normal and mod game modes,
   plus an input gate while an embedded session owns the window. Projects without the delegate keep existing behavior.
+- `RecompFrontend-4-aspect-hud-quality.patch`: exposes Original (4:3), Expand and fixed 16:9; derives HUD anchors
+  from that choice, ignores obsolete saved HUD placement, and extends downsampling quality to 8x.
+- `RecompFrontend-5-lightweight-launcher.patch`: an opt-in UI-only renderer profile uses a small, non-MSAA dummy
+  VI without N64 raster workloads. The first menu no longer waits on game ubershaders; game workers keep full quality.
 - `rt64-1-cpu-writes-into-a-shown-framebuffer.patch`: what the CPU writes into the framebuffer the VI shows reaches
   the screen. A present carrying those writes shows that framebuffer, not the frames RT64 interpolated from the list that
   drew it, which don't hold them: with MSAA (2x by default) every frame shown at the display's rate came from those. A

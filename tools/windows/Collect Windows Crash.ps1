@@ -57,6 +57,8 @@ $details | Set-Content -LiteralPath (Join-Path $report 'exit-report.txt') -Encod
 # Preserve this run's log. The game can fall back to LocalAppData in a read-only folder.
 $logs = @(
     foreach ($name in @('GoinQuackers-session.log', 'GoinQuackers-launcher.log')) {
+        Join-Path (Join-Path $PSScriptRoot 'logs') $name
+        Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) ('GoinQuackersRecompiled/logs/' + $name)
         Join-Path $PSScriptRoot $name
         Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) ('GoinQuackersRecompiled/' + $name)
     }

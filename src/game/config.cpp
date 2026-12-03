@@ -1,6 +1,6 @@
 // The settings: RecompFrontend's General, Controls, Graphics, Sound and Mods tabs, with its default bindings. Its own
 // Graphics options carry what a recomp needs: Resolution and MS Anti-Aliasing (high resolution), Framerate
-// (interpolation to the display's rate) and Aspect Ratio and HUD Placement (widescreen). Its default bindings change in
+// (interpolation to the display's rate) and Aspect Ratio (which also owns HUD placement). Its default bindings change in
 // one way: the arrow keys and a pad's D-pad move Donald too, as the game's PC version's arrows do. General adds one
 // option of the game's, Skip Newscast (newscast.cpp), and keeps Rumble Strength (the game drives a Rumble Pak). It
 // leaves out Mouse Sensitivity and Gyro Sensitivity: the game's camera follows Donald where each level puts it, and

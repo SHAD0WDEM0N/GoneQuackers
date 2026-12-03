@@ -10,6 +10,18 @@ the test display, software Vulkan ICD and SDL dummy audio through the environmen
 after earlier cases have produced its required baseline. Each case starts a new process and exits through the
 runtime's normal shutdown/save join path. Logs, pak snapshots and structural/hash reports remain beside the test
 folder, outside source control. No screenshots or physical input are supplied by this suite.
+The new Windows runtime logs are under the portable folder's `logs/`; the suite also accepts older root logs.
+
+`python tools/qa/benchmark_startup.py <fresh-portable-folder> --launcher <wine-wrapper>` compares two runs of each
+launcher path. It needs no ROM or save. The opt-in `--startup-smoke` exits normally three seconds after the first
+UI update. `GQ_LAUNCHER_FULL_QUALITY=1` restores the old N64 dummy drawing path for comparison only. Milestones
+measure application work from process initialization, excluding the OS loader; process wall time also includes
+Wine and shutdown. The comparison is not a native Windows performance claim.
+
+In a fresh portable folder without saves, `GoinQuackersRecompiled.exe --graphics-check` verifies the real frontend
+schema and save/apply callbacks: no HUD option, all three aspects, derived HUD anchors and 8x quality for both
+original resolutions. It restores the prior settings and exits before GPU/game startup. It does not benchmark
+rendering at 8x.
 
 The cases create AAA, restart and read it, create BBB while preserving AAA's note payload, restart and read both,
 and load the existing profile through Load Game before targeted coverage of `trail`. The trail case explicitly

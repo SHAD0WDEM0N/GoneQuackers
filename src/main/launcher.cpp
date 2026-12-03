@@ -2,6 +2,7 @@
 // bundled vector art and fonts; frame-based transforms avoid per-frame layout.
 // Actions use the existing frontend; the application owns game-session lifetime.
 #include "ddgq.h"
+#include "startup_trace.h"
 #include "session_host.h"
 #include "librecomp/game.hpp"
 #include "recompui/recompui.h"
@@ -204,6 +205,7 @@ void resize_layout(int width, int height) {
 }
 
 void dq::init_launcher(recompui::LauncherMenu* menu, bool menu_page) {
+    dq::startup_mark("launcher layout begin");
     using namespace recompui;
     // The same palette carries into the real settings/mod menus.
     theme::set_theme_color(theme::color::Background1,{5,10,24,255});
@@ -297,6 +299,8 @@ void dq::init_launcher(recompui::LauncherMenu* menu, bool menu_page) {
 }
 
 void dq::update_launcher(recompui::LauncherMenu*) {
+    static bool first_update = true;
+    if (first_update) { dq::startup_mark("launcher first frame"); first_update = false; }
     using namespace recompui;
     if (!title_layer) return;
     ProfileSample sample;
@@ -369,8 +373,9 @@ void dq::update_launcher(recompui::LauncherMenu*) {
     std::string res=graphics.res_option==ultramodern::renderer::Resolution::Original?"Original 240p":graphics.res_option==ultramodern::renderer::Resolution::Original2x?"Original 2x":"Match display";
     std::string fps=graphics.rr_option==ultramodern::renderer::RefreshRate::Display?"Display refresh":graphics.rr_option==ultramodern::renderer::RefreshRate::Manual?std::to_string(graphics.rr_manual_value)+" FPS":"Original";
     bool bars=std::get<uint32_t>(config::get_graphics_config().get_option_value("letterbox_bars"))!=0;
-    std::string details="DISPLAY PROFILE\nResolution:  "+res+"\nFramerate:   "+fps+"\nAspect:      "+(graphics.ar_option==ultramodern::renderer::AspectRatio::Original?"Original 4:3":"Widescreen")+"\nBars:        "+(bars?"Hide in widescreen":"Original");
-    if(compact_layout)details="DISPLAY PROFILE\n"+res+" / "+fps+"\n"+(graphics.ar_option==ultramodern::renderer::AspectRatio::Original?"Original 4:3":"Widescreen")+" / "+(bars?"Bars hidden":"Original bars");
+    const char* aspect=graphics.ar_option==ultramodern::renderer::AspectRatio::Original?"Original 4:3":graphics.ar_option==ultramodern::renderer::AspectRatio::Manual?"16:9":"Expand";
+    std::string details="DISPLAY PROFILE\nResolution:  "+res+"\nFramerate:   "+fps+"\nAspect:      "+aspect+"\nBars:        "+(bars?"Hidden":"Original");
+    if(compact_layout)details="DISPLAY PROFILE\n"+res+" / "+fps+"\n"+aspect+" / "+(bars?"Bars hidden":"Original bars");
     if(details!=previous_profile){profile->set_text(details);previous_profile=details;}
     static int last_motion=-1,last_sound=-1;
     if(last_motion!=int(motion)){motion_button->set_title(motion?"ANIMATION ON":"ANIMATION OFF");last_motion=int(motion);}

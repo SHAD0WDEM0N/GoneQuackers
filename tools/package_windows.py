@@ -2,7 +2,8 @@
 
 The packager checks x64 PE headers, uses an explicit file allowlist and creates an
 atomic zip with file hashes and source provenance. Theme/fonts are checked
-against their asset lock entries. It does not launch the game.
+against their asset lock entries. Player packages omit debug/test files;
+--include-diagnostics restores support tools and symbols. It does not launch the game.
 """
 from __future__ import annotations
 
@@ -18,11 +19,8 @@ import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-MSVC_DLLS = (
-    "concrt140.dll", "msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll",
-    "msvcp140_atomic_wait.dll", "msvcp140_codecvt_ids.dll", "vccorlib140.dll",
-    "vcruntime140.dll", "vcruntime140_1.dll", "vcruntime140_threads.dll",
-)
+# Import closure of the game, SDL, DXC/DXIL and these redistributable DLLs.
+MSVC_DLLS = ("msvcp140.dll", "msvcp140_atomic_wait.dll", "vcruntime140.dll", "vcruntime140_1.dll")
 ROM_MAGICS = {b"\x80\x37\x12\x40", b"\x37\x80\x40\x12", b"\x40\x12\x37\x80"}
 
 
@@ -54,25 +52,31 @@ def main() -> int:
     parser.add_argument("--redist-dir", type=Path, help="Official MSVC x64 runtime DLL directory")
     parser.add_argument("--source-ref", help="Published GitLab source commit corresponding to this build")
     parser.add_argument("--report", type=Path, help="Optional Markdown/text/JSON build and playtest report")
+    parser.add_argument("--include-diagnostics", action="store_true", help="Include symbols, diagnostic scripts and the playtest report")
     args = parser.parse_args()
     if args.source_ref and not re.fullmatch(r"[0-9a-fA-F]{40}(?:[0-9a-fA-F]{24})?", args.source_ref):
         raise ValueError("--source-ref must be a complete published Git commit SHA")
     files: dict[str, Path] = {}
     for name in ("GoinQuackersRecompiled.exe", "SDL2.dll", "dxcompiler.dll", "dxil.dll"):
         files[name] = args.build_dir / name
-    for name in ("GoinQuackersRecompiled.pdb", "GoinQuackersRecompiled.map"):
-        if (args.build_dir / name).is_file():
-            files[name] = args.build_dir / name
-    for name in ("recompcontrollerdb.txt", "recomplauncher.json", "LICENSE", "UPSTREAM.md"):
+    if args.include_diagnostics:
+        for name in ("GoinQuackersRecompiled.pdb", "GoinQuackersRecompiled.map"):
+            if (args.build_dir / name).is_file():
+                files[name] = args.build_dir / name
+    for name in ("recompcontrollerdb.txt", "recomplauncher.json"):
         files[name] = ROOT / name
-    files["Run Vulkan Test.cmd"] = ROOT / "tools/windows/Run Vulkan Test.cmd"
-    for name in ("Collect Windows Crash.ps1", "Diagnose Vulkan.cmd", "Diagnose D3D12.cmd"):
-        files[name] = ROOT / "tools/windows" / name
+    for name in ("LICENSE", "UPSTREAM.md"):
+        files["licenses/" + name] = ROOT / name
+    if args.include_diagnostics:
+        for name in ("Run Vulkan Test.cmd", "Collect Windows Crash.ps1", "Diagnose Vulkan.cmd", "Diagnose D3D12.cmd"):
+            files[name] = ROOT / "tools/windows" / name
     assets = ROOT / "assets"
     if not assets.is_dir():
         raise ValueError("Launcher assets are missing; run tools/bootstrap_assets.py")
     for path in sorted(assets.rglob("*")):
         if path.is_file():
+            if path.name == "README.md":
+                continue
             if not path.resolve().is_relative_to(assets.resolve()):
                 raise ValueError(f"Asset points outside the launcher assets: {path}")
             files[path.relative_to(ROOT).as_posix()] = path
@@ -93,10 +97,10 @@ def main() -> int:
     if args.redist_dir:
         for name in MSVC_DLLS:
             files[name] = args.redist_dir / name
-    if args.report:
+    if args.report and args.include_diagnostics:
         if args.report.suffix.lower() not in {".md", ".txt", ".json"}:
             raise ValueError("--report must be Markdown, text or JSON")
-        files["BUILD-REPORT" + args.report.suffix.lower()] = args.report
+        files["support/BUILD-REPORT" + args.report.suffix.lower()] = args.report
     for name, path in files.items():
         if not path.is_file():
             raise ValueError(f"Required package file is missing: {path}")
@@ -123,12 +127,14 @@ def main() -> int:
         "Run GoinQuackersRecompiled.exe, press Enter/Start, choose Select Game ROM, select your supported USA ROM, then Start Game.\n"
         "Auto graphics selection prefers Vulkan on Windows and Linux; no command script is needed.\n"
         "The ROM is supplied separately and is never included in this package.\n"
-        "See LICENSE and UPSTREAM.md for source licensing and attribution.\n"
+        "See licenses/ for source licensing and attribution.\n"
+        "Session logs are in %LOCALAPPDATA%\\GoinQuackersRecompiled\\logs (or logs/ in portable mode).\n"
+        "Use a fresh extracted folder when updating; this package never deletes old files or player saves.\n"
     )
     if not args.redist_dir:
         instructions += "Install Microsoft's x64 Visual C++ Redistributable before running the application.\n"
     payloads = {name: path.read_bytes() for name, path in files.items()}
-    payloads["BUILD.json"] = (json.dumps(metadata, indent=2, sort_keys=True) + "\n").encode()
+    payloads["support/BUILD.json"] = (json.dumps(metadata, indent=2, sort_keys=True) + "\n").encode()
     payloads["README-Windows.txt"] = instructions.encode()
     args.output.parent.mkdir(parents=True, exist_ok=True)
     temporary: Path | None = None

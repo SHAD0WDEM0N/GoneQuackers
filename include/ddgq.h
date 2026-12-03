@@ -24,7 +24,7 @@ namespace dq {
     void add_newscast_option(recomp::config::Config& general);
     void newscast_input(uint16_t buttons);
 
-    // Original screen-covering bars or the full rendered height in widescreen.
+    // Original screen-covering bars or the full rendered height at any aspect.
     void add_letterbox_option(recomp::config::Config& graphics);
 
     void init_launcher(recompui::LauncherMenu* menu, bool menu_page = false);

@@ -1,6 +1,6 @@
 // On Windows, keeps stdout/stderr in GoinQuackers-session.log (or the persistent
-// host's GoinQuackers-launcher.log) beside the program
-// (or LocalAppData when that directory is read-only). The previous session is kept
+// host's GoinQuackers-launcher.log) in LocalAppData/GoinQuackersRecompiled/logs,
+// or a portable release's logs/ folder. The previous session is kept
 // with a .previous.log suffix. This also captures runtime failures in a
 // windowed Release build, where stderr otherwise has no visible destination.
 // Prints where the program crashed: the exception and each frame of the crashing thread's stack,
@@ -25,14 +25,21 @@
 static void start_session_log() {
     wchar_t buffer[32768];
     std::vector<std::filesystem::path> directories;
+    std::filesystem::path executable_logs;
     DWORD length = GetModuleFileNameW(nullptr, buffer, 32768);
     if (length > 0 && length < 32768) {
-        directories.push_back(std::filesystem::path(buffer).parent_path());
+        const auto executable_dir = std::filesystem::path(buffer).parent_path();
+        executable_logs = executable_dir / L"logs";
+        std::error_code ec;
+        if (std::filesystem::is_regular_file(executable_dir / L"portable.txt", ec)) {
+            directories.push_back(executable_logs);
+        }
     }
     length = GetEnvironmentVariableW(L"LOCALAPPDATA", buffer, 32768);
     if (length > 0 && length < 32768) {
-        directories.push_back(std::filesystem::path(buffer) / L"GoinQuackersRecompiled");
+        directories.push_back(std::filesystem::path(buffer) / L"GoinQuackersRecompiled" / L"logs");
     }
+    if (!executable_logs.empty()) directories.push_back(executable_logs);
     for (const auto& directory : directories) {
         std::error_code ec;
         std::filesystem::create_directories(directory, ec);
@@ -66,10 +73,11 @@ static void start_session_log() {
         __cpuid(cpu, 1);
         fprintf(stderr, "CPU features: SSE4.1=%d SSE4.2=%d POPCNT=%d\n",
             (cpu[2] >> 19) & 1, (cpu[2] >> 20) & 1, (cpu[2] >> 23) & 1);
-        for (DWORD index = 0; index < 8; ++index) {
-            DISPLAY_DEVICEW device{};
-            device.cb = sizeof(device);
-            if (!EnumDisplayDevicesW(nullptr, index, &device, 0)) break;
+        // The renderer reports its selected GPU. One desktop-adapter summary
+        // is sufficient here; enumerating mirror displays delays remote launch.
+        DISPLAY_DEVICEW device{};
+        device.cb = sizeof(device);
+        if (EnumDisplayDevicesW(nullptr, 0, &device, 0)) {
             fprintf(stderr, "Display adapter: %ls\n", device.DeviceString);
         }
         return;

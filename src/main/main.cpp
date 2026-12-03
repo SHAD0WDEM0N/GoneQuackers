@@ -2,6 +2,7 @@
 // render context. session_host.cpp retains the Windows launcher around isolated game sessions.
 // launcher_audio.cpp streams menu music and effects through the existing SDL output.
 // --qa-plan opts into isolated, state-checked game tests (game_qa.h).
+// --startup-smoke measures a real launcher frame and exits without starting a game.
 // The natives the patches call are recomp_api.cpp, the settings config.cpp.
 
 #include <cstdio>
@@ -62,6 +63,8 @@ extern char** environ;
 #include "session_host.h"
 #include "launcher_audio.h"
 #include "game_qa.h"
+#include "graphics_qa.h"
+#include "startup_trace.h"
 #include "librecomp/game.hpp"
 #include "librecomp/mods.hpp"
 #include "librecomp/helpers.hpp"
@@ -79,7 +82,7 @@ extern char** environ;
 #include "window_icon_bmp.h"
 #endif
 
-const std::string version_string = "0.1.17";
+const std::string version_string = "0.1.18";
 
 template<typename... Ts>
 void exit_error(const char* str, Ts ...args) {
@@ -136,6 +139,8 @@ static int window_width = 1280;
 static int window_height = 720;
 static bool window_size_override = false;
 static bool launcher_menu_on_start = false;
+static bool startup_smoke = false;
+static std::atomic<double> startup_smoke_deadline{0};
 static std::atomic_bool return_to_launcher_requested{false};
 
 // The runtime is single-session. Re-enter it in a clean process only after its
@@ -202,6 +207,7 @@ ultramodern::renderer::WindowHandle create_window(ultramodern::gfx_callbacks_t::
 #endif
 
     dq::session::window_created(window);
+    dq::startup_mark("window created");
 
     SDL_SysWMinfo wmInfo;
     SDL_VERSION(&wmInfo.version);
@@ -221,6 +227,15 @@ ultramodern::renderer::WindowHandle create_window(ultramodern::gfx_callbacks_t::
 }
 
 void update_gfx(void*) {
+    if (startup_smoke) {
+        const double deadline = startup_smoke_deadline.load();
+        const double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+        if (deadline > 0 && now > deadline) {
+            dq::startup_mark("STARTUP_SMOKE_PASS");
+            startup_smoke_deadline = -1;
+            ultramodern::quit();
+        }
+    }
     dq::qa::tick();
     dq::session::tick();
     dq::launcher_audio::set_active(!dq::session::busy()&&!ultramodern::is_game_started());
@@ -557,6 +572,10 @@ static bool autoboot = false;
 static double autoboot_after = 0.0;
 
 void on_launcher_update(recompui::LauncherMenu*) {
+    if (startup_smoke && startup_smoke_deadline.load() == 0) {
+        startup_smoke_deadline = std::chrono::duration<double>(
+            std::chrono::steady_clock::now().time_since_epoch()).count() + 3.0;
+    }
     dq::session::ui_tick();
 #ifndef __EMSCRIPTEN__
     const auto& sound_config=recompui::config::get_sound_config();
@@ -643,14 +662,22 @@ int main(int argc, char** argv) {
     }
     dq::session::configure(argc,argv);
     install_crash_trace();
+    dq::startup_mark("logging ready");
     fprintf(stderr, "Game version: %s\n", version_string.c_str());
     std::optional<ultramodern::renderer::GraphicsApi> graphics_api_override;
+    bool graphics_check = false;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--game-session") == 0 && i+3<argc) {
             i+=3;autoboot=true;
         }
         else if (strcmp(argv[i], "--launcher-menu") == 0) {
             launcher_menu_on_start = true;
+        }
+        else if (strcmp(argv[i], "--startup-smoke") == 0) {
+            startup_smoke = true;
+        }
+        else if (strcmp(argv[i], "--graphics-check") == 0) {
+            graphics_check = true;
         }
         else if (strcmp(argv[i], "--boot") == 0) {
             autoboot = true;
@@ -731,6 +758,7 @@ int main(int argc, char** argv) {
 
     SDL_InitSubSystem(SDL_INIT_AUDIO);
     reset_audio(48000);
+    dq::startup_mark("audio ready");
 
     std::u8string controller_db_path = (recompui::file::get_program_path() / "recompcontrollerdb.txt").u8string();
     if (SDL_GameControllerAddMappingsFromFile(reinterpret_cast<const char*>(controller_db_path.c_str())) < 0) {
@@ -758,6 +786,18 @@ int main(int argc, char** argv) {
     recompinput::players::set_single_player_mode(true);
 
     dq::init_config();
+    dq::startup_mark("settings ready");
+    if (graphics_check) {
+        const int result = dq::qa::check_graphics();
+        SDL_Quit();
+#ifndef __EMSCRIPTEN__
+        NFD_Quit();
+#endif
+#ifdef _WIN32
+        timeEndPeriod(1);
+#endif
+        return result;
+    }
     if (window_size_override) {
         auto& graphics = recompui::config::get_graphics_config();
         graphics.set_option_value(recompui::config::graphics::options::wm_option,
@@ -814,6 +854,7 @@ int main(int argc, char** argv) {
     // soon as a task fills it, is untried with this game.
     ultramodern::renderer::callbacks_t renderer_callbacks{
         .create_render_context = [](uint8_t* rdram, ultramodern::renderer::WindowHandle window_handle, bool developer_mode) {
+            dq::startup_mark("renderer setup begin");
             // Render to RAM: RT64's exact copy, each display list's frame in RDRAM before the game goes on, on the page
             // too, where each copy waits 5-6 ms for the browser's readback. The game's CPU writes into frames it drew: the
             // scene transition's spiral blacks out the frame the RDP has drawn, and RT64 shows those writes by comparing
@@ -823,12 +864,15 @@ int main(int argc, char** argv) {
             // game that writes into its frames, though the transitions played looked the same with it off on the
             // desktop.
             recompui::renderer::set_render_to_ram(true);
+            // Profiling can compare the previous full-quality launcher path.
+            recompui::renderer::set_launcher_only(dq::session::hosting() && std::getenv("GQ_LAUNCHER_FULL_QUALITY") == nullptr);
             auto context = recompui::renderer::create_render_context(rdram, window_handle, ultramodern::renderer::PresentationMode::SkipBuffering, developer_mode);
             if (context) {
                 fprintf(stderr, "Renderer initialized: api=%s, result=%d\n",
                     ultramodern::renderer::get_graphics_api_name(context->get_chosen_api()).c_str(),
                     static_cast<int>(context->get_setup_result()));
             }
+            dq::startup_mark("renderer setup end");
             return context;
         },
     };
