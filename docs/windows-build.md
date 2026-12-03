@@ -24,6 +24,11 @@ The script installs CMake **3.31.10**, Ninja **1.13.2** and the pinned ROM-impor
 
 The resulting `out/GoneQuackers-windows-x64.zip` holds the executable, SDL2/DXC DLLs, launcher assets, configuration, GPL license and upstream attribution. It contains no ROM. Unzip it, run `GoinQuackersRecompiled.exe`, choose **Load ROM**, select your local ROM, then **Start Game**. Auto graphics API selection prefers Vulkan, so the EXE needs no command script. Explicit saved API choices remain effective. Build completion confirms compilation and linking; test startup, title screen, controls, audio, a level and saving on Windows before judging the port.
 
+Windows builds SDL 2.30.3 from its pinned source archive with the embedded-viewport keyboard-focus patch in
+`cmake/sdl2-embedded-focus.cmake`. The game target depends on this build and copies its DLL into the output.
+`DQ_SDL2_SOURCE_URL` may point to a local copy of the same archive for offline builds; its SHA-256 is always checked.
+Do not replace the packaged DLL with an unpatched SDL binary: held keyboard input in the embedded game depends on this fix.
+
 ## GitLab runner
 
 `.gitlab-ci.yml` automatically validates tracked source without a ROM. Its **windows-full-build** job is manual and requires your own private Windows shell runner tagged `windows`. No available Windows runner is assumed, and this setup does not register or provision one.

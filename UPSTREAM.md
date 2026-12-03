@@ -17,3 +17,8 @@ the imported revision with SHA-256 verification; they are not ROM-derived assets
 
 The original README is preserved in `docs/UPSTREAM-README.md`. This project does not claim to have independently
 implemented the existing port. No ROM, extracted game asset or generated game code is included in the source import.
+
+Windows SDL runtime: SDL 2.30.3, https://github.com/libsdl-org/SDL/tree/release-2.30.3,
+zlib license (`assets/licenses/SDL2.txt`). This project alters the Windows focus check for the
+embedded game viewport via `cmake/sdl2-embedded-focus.cmake`; this is not an unmodified SDL release.
+The source archive hash and patch path are recorded in `dependencies.lock.json`.

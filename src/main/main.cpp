@@ -507,6 +507,28 @@ static bool get_n64_input(int player_index, uint16_t* buttons_out, float* x_out,
     if (ret && player_index == 0) {
         dq::newscast_input(*buttons_out);
     }
+    // Opt-in diagnostics compare SDL's physical state with the N64 callback.
+    // Event-only UI shortcuts can work even when held game input is suppressed.
+    static const bool trace_input=std::getenv("GQ_TRACE_GAME_INPUT")!=nullptr;
+    if(trace_input&&player_index==0) {
+        int count=0;const Uint8* keys=SDL_GetKeyboardState(&count);
+        const bool enter=count>SDL_SCANCODE_RETURN&&keys[SDL_SCANCODE_RETURN];
+        const bool space=count>SDL_SCANCODE_SPACE&&keys[SDL_SCANCODE_SPACE];
+        const bool capture=recompui::is_context_capturing_input();
+        const unsigned modifiers=SDL_GetModState();
+        const unsigned flags=window?SDL_GetWindowFlags(window):0;
+        const uint64_t state=uint64_t(*buttons_out)|(uint64_t(enter)<<16)|(uint64_t(space)<<17)|
+            (uint64_t(capture)<<18)|(uint64_t(modifiers)<<19)|(uint64_t(flags)<<35)|
+            (uint64_t(*x_out<0)<<60)|(uint64_t(*x_out>0)<<61)|
+            (uint64_t(*y_out<0)<<62)|(uint64_t(*y_out>0)<<63);
+        static uint64_t previous=~uint64_t(0);
+        if(state!=previous) {
+            fprintf(stderr,"Game input trace: enter=%d space=%d capture=%d mods=%x window=%x focus=%d kb_profile=%d n64=%04x x=%.2f y=%.2f\n",
+                enter,space,capture,modifiers,flags,SDL_GetKeyboardFocus()==window,
+                recompinput::profiles::get_sp_keyboard_profile_index(),*buttons_out,*x_out,*y_out);
+            previous=state;
+        }
+    }
     return ret;
 }
 

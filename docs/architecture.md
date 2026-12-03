@@ -167,6 +167,14 @@ Cancel restores settings; unapplied graphics changes resolve before the Return c
 forwarded to the game while it runs, and ends the host after a clean game exit. A nonzero game exit retains the
 launcher with an error. A kill-on-close Job Object prevents an orphan game if the host ends unexpectedly.
 
+The Windows worker mirrors its host's activation with native focus and WM_ACTIVATE. SDL 2.30.3's stock
+WIN_UpdateFocus accepts only the foreground top-level HWND, so a WS_CHILD viewport can receive key events
+while its polled keyboard state remains unfocused. The pinned SDL runtime build applies
+`cmake/sdl2-embedded-focus.cmake`: a child also qualifies when it has native keyboard focus and shares the
+foreground root window. Ordinary top-level focus behavior is unchanged. The host's event filter blocks direct
+input shortcuts as well as queued UI events while the game runs, preventing hidden launcher settings from
+opening behind it. `GQ_TRACE_GAME_INPUT=1` logs event/polled/N64 input changes for diagnosis; it is off by default.
+
 Windows uses the same executable path, an encoded mod-mode argument, native event handles and CreateProcessW
 without a shell or inherited handles. Game and launcher diagnostics use separate session/launcher log files.
 Direct diagnostic `--boot` runs retain their original single-process behavior. Linux retains its previous

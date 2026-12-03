@@ -5,6 +5,7 @@
 #include <atomic>
 #include <mutex>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <algorithm>
 #include <stdexcept>
@@ -73,7 +74,30 @@ void resize_viewport() {
         last_width=width;last_height=height;
     }
 }
+void sync_worker_focus() {
+    if(!viewport)return;
+    const HWND foreground=GetForegroundWindow();
+    const bool focused=!returning&&IsWindowVisible(viewport)&&
+        (foreground==owner||GetAncestor(foreground,GA_ROOT)==owner);
+    static int previous=-1;
+    // SDL's Win32 backend learns keyboard focus from WM_ACTIVATE. A child
+    // viewport receives native SetFocus but is never activated as a top-level
+    // window. Mirror its host's activation so held keys and mouse coordinates
+    // have the same SDL focus state as event-driven menu shortcuts.
+    if(previous!=int(focused)) {
+        if(focused)SetFocus(viewport);
+        SendMessageW(viewport,WM_ACTIVATE,focused?WA_ACTIVE:WA_INACTIVE,0);
+        fprintf(stderr,"Viewport focus: active=%d SDL=%d\n",focused,SDL_GetKeyboardFocus()==sdl_window);
+        previous=int(focused);
+    }
+}
 int event_filter(void*,SDL_Event* event) {
+    static const bool trace_input=std::getenv("GQ_TRACE_GAME_INPUT")!=nullptr;
+    if(trace_input&&(event->type==SDL_KEYDOWN||event->type==SDL_KEYUP)) {
+        fprintf(stderr,"Session key trace: role=%s scan=%d down=%d mods=%x focus=%d\n",
+            worker_mode?"game":"launcher",event->key.keysym.scancode,event->type==SDL_KEYDOWN,
+            event->key.keysym.mod,SDL_GetKeyboardFocus()==sdl_window);
+    }
     if(worker_mode) {
         if((event->type==SDL_KEYDOWN||event->type==SDL_KEYUP) &&
             (event->key.keysym.scancode==SDL_SCANCODE_F11 ||
@@ -81,9 +105,25 @@ int event_filter(void*,SDL_Event* event) {
             if(event->type==SDL_KEYDOWN&&!event->key.repeat)SetEvent(toggle_event);
             return 0;
         }
-    } else if(active.load() && (event->type==SDL_QUIT ||
-        (event->type==SDL_WINDOWEVENT&&event->window.event==SDL_WINDOWEVENT_CLOSE))) {
-        close_pending=true;return 0;
+    } else if(active.load()) {
+        if(event->type==SDL_QUIT ||
+            (event->type==SDL_WINDOWEVENT&&event->window.event==SDL_WINDOWEVENT_CLOSE)) {
+            close_pending=true;return 0;
+        }
+        // Keep connection/window events alive, but don't let the retained
+        // launcher's direct shortcuts (Escape, bindings, etc.) open behind the
+        // game. Its queued UI-event gate alone does not cover these shortcuts.
+        switch(event->type) {
+        case SDL_KEYDOWN:case SDL_KEYUP:
+            if(event->type==SDL_KEYDOWN&&!event->key.repeat&&
+                (event->key.keysym.scancode==SDL_SCANCODE_F11||
+                (event->key.keysym.scancode==SDL_SCANCODE_RETURN&&(event->key.keysym.mod&KMOD_ALT))))SetEvent(toggle_event);
+            return 0;
+        case SDL_TEXTINPUT:case SDL_TEXTEDITING:case SDL_MOUSEMOTION:
+        case SDL_MOUSEBUTTONDOWN:case SDL_MOUSEBUTTONUP:case SDL_MOUSEWHEEL:
+        case SDL_CONTROLLERBUTTONDOWN:case SDL_CONTROLLERBUTTONUP:case SDL_CONTROLLERAXISMOTION:
+            return 0;
+        }
     }
     return 1;
 }
@@ -164,6 +204,7 @@ void dq::session::window_created(SDL_Window* window) {
     if(host_mode)owner=info.info.win.window;
     if(worker_mode) {
         HWND child=info.info.win.window;
+        viewport=child;
         RECT rect{};GetClientRect(owner,&rect);
         LONG_PTR style=GetWindowLongPtrW(child,GWL_STYLE);
         // Retain the native resize style while embedding. SDL otherwise
@@ -184,12 +225,14 @@ void dq::session::window_created(SDL_Window* window) {
         fprintf(stderr,"Viewport flags: SDL=%x style=%llx\n",SDL_GetWindowFlags(window),static_cast<unsigned long long>(GetWindowLongPtrW(child,GWL_STYLE)));
         fprintf(stderr,"Viewport client: owner=%ldx%ld child=%ldx%ld\n",rect.right,rect.bottom,child_rect.right,child_rect.bottom);
         SetForegroundWindow(owner);SetFocus(child);
+        sync_worker_focus();
         fprintf(stderr,"Session viewport: pid=%lu hwnd=%p parent=%p\n",GetCurrentProcessId(),child,GetParent(child));
     }
     if(host_mode||worker_mode)SDL_SetEventFilter(event_filter,nullptr);
 }
 void dq::session::tick() {
     if(worker_mode) {
+        sync_worker_focus();
         RECT rect{};GetClientRect(owner,&rect);
         int width=0,height=0;SDL_GetWindowSize(sdl_window,&width,&height);
         SDL_SysWMinfo view_info{};SDL_VERSION(&view_info.version);SDL_GetWindowWMInfo(sdl_window,&view_info);
@@ -222,6 +265,7 @@ void dq::session::tick() {
             }
         }
         if(return_pending.exchange(false)) {
+            returning=true;sync_worker_focus();
             SetEvent(return_event);SDL_HideWindow(sdl_window);ultramodern::quit();
         }
         if(WaitForSingleObject(quit_event,0)==WAIT_OBJECT_0) {

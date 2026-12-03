@@ -300,6 +300,38 @@ if (WIN32)
         URL https://github.com/libsdl-org/SDL/releases/download/release-${SDL2_VERSION}/SDL2-devel-${SDL2_VERSION}-VC.zip
     )
     FetchContent_MakeAvailable(sdl2)
+    # SDL's stock Win32 focus test recognizes only a top-level HWND. Build the
+    # pinned runtime with the embedded-viewport fix; retain its matching SDK.
+    include(ExternalProject)
+    set(DQ_SDL2_SOURCE_URL "https://codeload.github.com/libsdl-org/SDL/tar.gz/refs/tags/release-2.30.3"
+        CACHE STRING "Pinned SDL source URL or local archive")
+    set(_sdl_toolchain_args)
+    foreach(var CMAKE_TOOLCHAIN_FILE LLVM_ROOT XWIN_ROOT)
+        if(DEFINED ${var})
+            list(APPEND _sdl_toolchain_args "-D${var}=${${var}}")
+        endif()
+    endforeach()
+    set(_sdl_c_flags "${CMAKE_C_FLAGS}")
+    if(CMAKE_C_COMPILER_ID MATCHES "Clang")
+        string(APPEND _sdl_c_flags " -D__PRFCHWINTRIN_H")
+    endif()
+    set(_sdl_runtime_dir "${CMAKE_BINARY_DIR}/sdl2-runtime")
+    ExternalProject_Add(dq_sdl2_runtime
+        URL "${DQ_SDL2_SOURCE_URL}"
+        URL_HASH SHA256=ba67e012a3b0cfba2987f486ebbff13a517905e32bae627f07a327edb10dfd85
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+        PATCH_COMMAND ${CMAKE_COMMAND} "-DSOURCE_DIR=<SOURCE_DIR>" -P "${CMAKE_SOURCE_DIR}/cmake/sdl2-embedded-focus.cmake"
+        CMAKE_ARGS ${_sdl_toolchain_args}
+            "-DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}"
+            "-DCMAKE_C_FLAGS=${_sdl_c_flags}"
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL
+            -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST=OFF -DSDL_TESTS=OFF -DSDL_INSTALL=OFF -DSDL_LIBC=ON
+            "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=${_sdl_runtime_dir}"
+            "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE=${_sdl_runtime_dir}"
+        BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --config Release --target SDL2 --parallel 2
+        INSTALL_COMMAND ""
+        BUILD_BYPRODUCTS "${_sdl_runtime_dir}/SDL2.dll")
+    add_dependencies(GoinQuackersRecompiled dq_sdl2_runtime)
     target_include_directories(GoinQuackersRecompiled PRIVATE
         ${sdl2_SOURCE_DIR}/include
     )
@@ -309,7 +341,7 @@ if (WIN32)
 
     add_custom_command(TARGET GoinQuackersRecompiled POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${sdl2_SOURCE_DIR}/lib/x64/SDL2.dll"
+            "${_sdl_runtime_dir}/SDL2.dll"
             "${CMAKE_SOURCE_DIR}/lib/rt64/src/contrib/dxc/bin/x64/dxil.dll"
             "${CMAKE_SOURCE_DIR}/lib/rt64/src/contrib/dxc/bin/x64/dxcompiler.dll"
             $<TARGET_FILE_DIR:GoinQuackersRecompiled>)

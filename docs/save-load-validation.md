@@ -1,9 +1,9 @@
-# Save/load and first-stage validation — 2 December 2026
+# Save/load and first-stage validation — 3 December 2026
 
 The automated diagnostic Windows build passes profile creation, restart/reload, multiple-slot preservation, targeted first-stage
 execution and clean shutdown. A full first-level playthrough and persistence of earned stage progress remain open.
-The shared test desktop reports `Browser runtime unavailable`, so no visual playthrough or physical input check
-is claimed. Existing player saves are not read, copied or modified; all cases use fresh portable test folders.
+The initial pass ran while the shared test desktop was unavailable. A subsequent visual pass restores
+desktop access and exposes the embedded Windows viewport keyboard-focus defect described below. Existing player saves are not read, copied or modified; all cases use fresh portable test folders.
 
 ## Tested behavior
 
@@ -45,3 +45,32 @@ All six final cases use diagnostic EXE SHA-256
 
 No ROM, test save, memory dump or generated game data is added to source control. Runtime logs and pak snapshots
 remain local build artifacts. The validation does not justify marking the full first-level milestone complete yet.
+
+## Embedded keyboard focus follow-up
+
+Visual testing of the persistent launcher finds that stock SDL can deliver key events to the game viewport
+without recognizing keyboard focus. The opt-in trace distinguishes physical SDL state from the N64 callback.
+The Windows SDL focus patch and worker activation bridge restore SDL keyboard focus; Return/Space reach the
+N64 callback as Start/A, and keyboard navigation loads AAA through the original menus. Keyboard movement is
+visible in the world-map hub. The normal lab teleporter and world-select route reaches Forest Edge;
+walking and jumping past its first fallen tree are observed. The retained launcher returns with the same HWND after a clean game-worker exit,
+and launcher theme playback resumes. A subsequent Quit closes the application cleanly. The test pak remains
+structurally valid with AAA and BBB unchanged.
+
+The runtime DLL is built from the pinned SDL 2.30.3 archive, with the embedded-focus patch applied by CMake.
+The final DLL passes the launcher audio proof: loop, mute, UI effects, pause/resume, game-audio queue preservation,
+missing-theme fallback and shutdown. Disk output contains finite samples with nonzero audio and a peak below 1.
+
+These checks use Wine and software Vulkan with dummy/disk audio. They verify remote keyboard acceptance, not a
+physical controller or native Windows GPU/audio performance. One earlier unfocused diagnostic run exits on an
+unexpected audio RSP jump; the cause is not established. A successful focus patch does not by itself resolve that
+separate failure. Full first-stage completion and persistence of earned stage progress remain unverified.
+
+The six automated cases also pass with EXE SHA-256
+`8f366693bcd2b102b2e8c0dcc2af11cc1ff390fb80ce741907388f728e8df847` and SDL DLL SHA-256
+`0e368b32ca1b85149e248dd18eec58cc1513ce6e0d81abc82b9f259c4c802f52`.
+The final targeted stage run advances from clock 139 to 471 and remains in playing mode; it still does not complete
+the stage. Both retained-launcher cycles end with exit 0 and preserve the complete two-note pak hash
+`6ae9308a28b62406471253db76f5837e7c6e36590aaff2f7d5a27c825ee0be21`.
+The later visual playthrough is interrupted when the test environment stops, before stage completion or a save
+of earned progress. Existing player saves remain untouched.

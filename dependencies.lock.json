@@ -69,5 +69,12 @@
     "path": "assets/launcher/theme.ogg",
     "size": 3199316,
     "sha256": "26515510a8352965705fc8edded11fd2ff82bd35b24e3690060bd72a7a304841"
+  },
+  "windows_sdl_runtime": {
+    "version": "2.30.3",
+    "url": "https://codeload.github.com/libsdl-org/SDL/tar.gz/refs/tags/release-2.30.3",
+    "sha256": "ba67e012a3b0cfba2987f486ebbff13a517905e32bae627f07a327edb10dfd85",
+    "patch": "cmake/sdl2-embedded-focus.cmake",
+    "license": "assets/licenses/SDL2.txt"
   }
 }
