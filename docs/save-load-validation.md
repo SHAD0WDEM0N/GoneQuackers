@@ -72,5 +72,11 @@ The six automated cases also pass with EXE SHA-256
 The final targeted stage run advances from clock 139 to 471 and remains in playing mode; it still does not complete
 the stage. Both retained-launcher cycles end with exit 0 and preserve the complete two-note pak hash
 `6ae9308a28b62406471253db76f5837e7c6e36590aaff2f7d5a27c825ee0be21`.
-The later visual playthrough is interrupted when the test environment stops, before stage completion or a save
-of earned progress. Existing player saves remain untouched.
+The initial visual playthrough is interrupted when the test environment stops, before stage completion or a save
+of earned progress. After desktop access recovers, a fresh normal-menu run reaches Forest Edge again, clears
+the opening log hurdles and raised ledges, collects four Yellow Stars and reaches the first checkpoint area.
+The remote-control run does not reliably clear the following gap after repeated jump-timing attempts. No stage
+completion result or save of earned progress is observed; this does not establish a game-side jump defect.
+The run remains paused in the original in-game menu, with its test-only unsaved progress retained in memory.
+Existing player saves remain untouched. The packaged Windows player build includes the tested focus fix;
+its EXE and SDL DLL hashes are the final pair listed above.
