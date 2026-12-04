@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+                <!-- Duck Head Silhouette -->
+                <path d="M62 24 C42 24, 30 38, 32 56 C33 67, 41 75, 51 79 L44 94 L78 94 L72 79 C83 74, 90 64, 89 51 C88 35, 77 24, 62 24 Z"
+                      fill="#FFFFFF" stroke="#002366" stroke-width="4"/>
+                <!-- Expressive Angry/Determined Duck Eyes -->
+                <ellipse cx="52" cy="48" rx="4.5" ry="7" fill="#002366"/>
+                <ellipse cx="68" cy="48" rx="4.5" ry="7" fill="#002366"/>
+                <circle cx="53.5" cy="45.5" r="1.8" fill="#FFFFFF"/>
+                <circle cx="69.5" cy="45.5" r="1.8" fill="#FFFFFF"/>
+                <!-- Furrowed Comic Brow -->
+                <path d="M43 39 L57 44" stroke="#002366" stroke-width="4" stroke-linecap="round"/>
+                <path d="M77 39 L63 44" stroke="#002366" stroke-width="4" stroke-linecap="round"/>
+                <!-- Iconic Golden-Orange Duck Beak -->
+                <path d="M36 60 C36 53, 84 53, 84 60 C84 69, 73 75, 60 75 C47 75, 36 69, 36 60 Z"
+                      fill="#FFBE0B" stroke="#7C1D00" stroke-width="3.5"/>
+                <path d="M42 62 C52 66, 68 66, 78 62" stroke="#FB5607" stroke-width="3" stroke-linecap="round"/>
+                <!-- Classic Red Sailor Bowtie -->
+                <polygon points="60,86 42,78 42,96" fill="#E63946" stroke="#4A0404" stroke-width="3" stroke-linejoin="round"/>
+                <polygon points="60,86 78,78 78,96" fill="#E63946" stroke="#4A0404" stroke-width="3" stroke-linejoin="round"/>
+                <circle cx="60" cy="87" r="5" fill="#FF4D5A" stroke="#4A0404" stroke-width="2.5"/>
+              </svg>

@@ -1,0 +1,43 @@
+--- a/src/hle/rt64_application_window.cpp
++++ b/src/hle/rt64_application_window.cpp
+@@ -3,6 +3,7 @@
+ //
+ 
+ #include "rt64_application_window.h"
++#include "common/rt64_sdl_event_filter.h"
+ 
+ #include <cassert>
+ #include <stdio.h>
+@@ -410,7 +411,7 @@
+                 sdlEventFilterUserdata = nullptr;
+             }
+ 
+-            SDL_SetEventFilter(&ApplicationWindow::sdlEventFilter, this);
++            SetSDLEventFilterPreservingEvents(&ApplicationWindow::sdlEventFilter, this);
+             sdlEventFilterInstalled = true;
+         }
+     }
+--- /dev/null
++++ b/src/common/rt64_sdl_event_filter.h
+@@ -0,0 +1,21 @@
++#pragma once
++
++#include <SDL.h>
++#include <vector>
++
++namespace RT64 {
++// SDL_SetEventFilter discards pending events, including DEVICEADDED queued by
++// joystick initialization. Keep that queue when chaining a window filter so
++// controllers already connected are opened by the frontend just like hot-plugs.
++inline void SetSDLEventFilterPreservingEvents(SDL_EventFilter filter, void* userdata) {
++    const int available = SDL_PeepEvents(nullptr, 0, SDL_PEEKEVENT, SDL_FIRSTEVENT, SDL_LASTEVENT);
++    std::vector<SDL_Event> pending(available > 0 ? available : 0);
++    const int taken = pending.empty() ? 0 : SDL_PeepEvents(pending.data(), int(pending.size()),
++        SDL_GETEVENT, SDL_FIRSTEVENT, SDL_LASTEVENT);
++    SDL_SetEventFilter(filter, userdata);
++    if (taken > 0 && SDL_PeepEvents(pending.data(), taken, SDL_ADDEVENT,
++            SDL_FIRSTEVENT, SDL_LASTEVENT) != taken) {
++        SDL_LogWarn(SDL_LOG_CATEGORY_INPUT, "Could not restore the pending input queue: %s", SDL_GetError());
++    }
++}
++}

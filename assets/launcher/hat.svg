@@ -1,0 +1,25 @@
+<svg
+               viewBox="0 0 160 110" fill="none">
+            <!-- Flowing Black Sailor Ribbon -->
+            <path
+                  d="M28 68 C10 74, 4 90, 14 96 C22 100, 32 86, 40 78 Z"
+                  fill="#111827" stroke="#000" stroke-width="3"/>
+            <path
+                  d="M34 72 C22 86, 24 102, 34 104 C42 105, 44 88, 46 78 Z"
+                  fill="#1F2937" stroke="#000" stroke-width="3"/>
+            <!-- White Sailor Cap Crown -->
+            <path d="M26 56 C24 24, 134 22, 136 54 C137 68, 114 76, 80 76 C46 76, 27 68, 26 56 Z"
+                  fill="url(#hatGrad)" stroke="#002366" stroke-width="4.5"/>
+            <!-- Royal Blue Cap Band -->
+            <path d="M34 62 C54 71, 108 71, 128 61 L123 73 C103 82, 59 82, 39 73 Z"
+                  fill="#0057D9" stroke="#002366" stroke-width="4"/>
+            <!-- Gold Anchor / Star Pin -->
+            <circle cx="81" cy="70" r="6" fill="#FFBE0B" stroke="#002366" stroke-width="2.5"/>
+            <defs>
+              <linearGradient id="hatGrad" x1="80" y1="20" x2="80" y2="76" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#FFFFFF"/>
+                <stop offset="75%" stop-color="#E2ECFF"/>
+                <stop offset="100%" stop-color="#B6CEFA"/>
+              </linearGradient>
+            </defs>
+          </svg>

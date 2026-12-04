@@ -1,0 +1,397 @@
+--- a/recompui/src/base/ui_state.cpp
++++ b/recompui/src/base/ui_state.cpp
+@@ -5,6 +5,10 @@
+ #include <SDL2/SDL_video.h>
+ #endif
+ #include <chrono>
++#include "ui_menu_input.h"
++
++// Menu devices remain available together; only prompts/cursor follow the last
++// interaction. Return waits for any Apply/Discard dialog before confirming.
+ 
+ #include "rt64_render_hooks.h"
+ 
+@@ -52,6 +56,7 @@
+ }
+ 
+ static std::function<void()> return_to_launcher_callback;
++static bool return_to_launcher_pending = false;
+ 
+ void recompui::register_return_to_launcher_callback(std::function<void()> callback) {
+     return_to_launcher_callback = std::move(callback);
+@@ -62,16 +67,20 @@
+         open_quit_game_prompt();
+         return;
+     }
+-    // Resolve Apply/Discard before opening another prompt. The shared prompt
+-    // dispatcher hides its context after a callback, so nesting prompts there
+-    // would hide the new one as well.
+-    if (!config::close()) return;
+-    open_choice_prompt(
++    return_to_launcher_pending = true;
++    config::close();
++}
++
++static void continue_return_to_launcher() {
++    if (!return_to_launcher_pending || recompui::is_prompt_open() ||
++        recompui::is_context_shown(recompui::config::get_config_context_id())) return;
++    return_to_launcher_pending = false;
++    recompui::open_choice_prompt(
+         "Return to launcher?",
+         "Any progress since your last save will be lost.",
+         "Return", "Cancel",
+-        []() { return_to_launcher_callback(); }, []() { config::open(); },
+-        ButtonStyle::Danger, ButtonStyle::Tertiary, true);
++        []() { return_to_launcher_callback(); }, []() { recompui::config::open(); },
++        recompui::ButtonStyle::Danger, recompui::ButtonStyle::Tertiary, true);
+ }
+ 
+ static std::string primary_font = "";
+@@ -693,11 +702,15 @@
+ 
+     SDL_Event cur_event{};
+ 
+-    bool mouse_moved = false;
+-    bool mouse_clicked = false;
+-    bool non_mouse_interacted = false;
+-    bool cont_interacted = false;
+-    bool kb_interacted = false;
++    enum class InputSource { Mouse, Keyboard, Controller };
++    auto activate_input = [&](InputSource source) {
++        const bool mouse = source == InputSource::Mouse;
++        recompui::set_cont_active(source == InputSource::Controller);
++        // Change focus mode BEFORE dispatch: blurring after a mouse-down can
++        // cancel its click, and a first controller press needs a focused target.
++        ui_state->update_primary_input(mouse, !mouse);
++        ui_state->update_focus(mouse, !mouse);
++    };
+ 
+     bool config_was_open = recompui::is_context_shown(recompui::config::get_config_context_id());
+ 
+@@ -709,7 +722,22 @@
+     static clock::time_point next_repeat_time = {};
+     static int latest_controller_key_pressed = SDLK_UNKNOWN;
+ 
++    static recompui::StickNavigation stick_x, stick_y;
++    auto release_key = [&](int key) {
++        if (key == SDLK_UNKNOWN) return;
++        ui_state->context->ProcessKeyUp(convert_sdl_to_rml(key), 0);
++        if (key == latest_controller_key_pressed) latest_controller_key_pressed = SDLK_UNKNOWN;
++    };
++    auto is_direction = [](int key) {
++        return key == SDLK_UP || key == SDLK_DOWN || key == SDLK_LEFT || key == SDLK_RIGHT;
++    };
+     bool all_input_is_disabled = recompinput::all_input_disabled();
++    if (all_input_is_disabled || !recompui::is_context_capturing_input()) {
++        release_key(latest_controller_key_pressed);
++        release_key(stick_x.release());
++        release_key(stick_y.release());
++    }
++    continue_return_to_launcher();
+ 
+     while (recompui::try_deque_event(cur_event)) {
+         bool context_capturing_input = recompui::is_context_capturing_input();
+@@ -718,61 +746,44 @@
+         // Handle up button events even when input is disabled to avoid missing them during binding.
+         if (cur_event.type == SDL_EventType::SDL_CONTROLLERBUTTONUP) {
+             int sdl_key = cont_button_to_key(cur_event.cbutton);
+-            if (sdl_key == latest_controller_key_pressed) {
+-                latest_controller_key_pressed = SDLK_UNKNOWN;
+-            }
++            release_key(sdl_key);
+         }
+ 
+         if (!all_input_is_disabled) {
+             bool is_mouse_input = false;
+             // Implement some additional behavior for specific events on top of what RmlUi normally does with them.
+             switch (cur_event.type) {
+-            case SDL_EventType::SDL_MOUSEMOTION: {
+-                int *last_mouse_pos = ui_state->last_active_mouse_position;
+-
+-                if (!ui_state->mouse_is_active) {
+-                    float xD = cur_event.motion.x - last_mouse_pos[0];
+-                    float yD = cur_event.motion.y - last_mouse_pos[1];
+-                    if (sqrt(xD * xD + yD * yD) < 100) {
+-                        break;
+-                    }
+-                }
+-                last_mouse_pos[0] = cur_event.motion.x;
+-                last_mouse_pos[1] = cur_event.motion.y;
+-
+-                // if controller is the primary input, don't use mouse movement to allow cursor to reactivate
+-                if (recompui::get_cont_active()) {
+-                    break;
+-                }
+-            }
+-            // fallthrough
++            case SDL_EventType::SDL_MOUSEMOTION:
++                // Any real movement can return to mouse navigation, even after a pad.
++                if (cur_event.motion.xrel == 0 && cur_event.motion.yrel == 0) break;
++                ui_state->last_active_mouse_position[0] = cur_event.motion.x;
++                ui_state->last_active_mouse_position[1] = cur_event.motion.y;
++                [[fallthrough]];
+             case SDL_EventType::SDL_MOUSEBUTTONDOWN:
+-                mouse_moved = true;
+-                mouse_clicked = true;
++            case SDL_EventType::SDL_MOUSEBUTTONUP:
++            case SDL_EventType::SDL_MOUSEWHEEL:
++                activate_input(InputSource::Mouse);
+                 is_mouse_input = true;
+                 break;
+-                
+-            case SDL_EventType::SDL_MOUSEBUTTONUP:
+-            case SDL_EventType::SDL_MOUSEWHEEL:
+-                is_mouse_input = true;
+-                break;
+-                
++
+             case SDL_EventType::SDL_CONTROLLERBUTTONDOWN: {
++                activate_input(InputSource::Controller);
+                 int sdl_key = cont_button_to_key(cur_event.cbutton);
+                 if (context_capturing_input && sdl_key) {
+                     ui_state->context->ProcessKeyDown(convert_sdl_to_rml(sdl_key), 0);
+-                    latest_controller_key_pressed = sdl_key;
+-                    next_repeat_time = clock::now() + start_repeat_delay;
+-                }
+-                non_mouse_interacted = true;
+-                cont_interacted = true;
++                    // Holding Confirm/Back must never activate a second dialog.
++                    if (is_direction(sdl_key)) {
++                        latest_controller_key_pressed = sdl_key;
++                        next_repeat_time = clock::now() + start_repeat_delay;
++                    }
++                }
+                 break;
+             }
+             case SDL_EventType::SDL_KEYDOWN:
+-                // Exclude the ESC key from triggering keyboard mode.
+-                if (cur_event.key.keysym.scancode != SDL_Scancode::SDL_SCANCODE_ESCAPE) {
+-                    non_mouse_interacted = true;
+-                    kb_interacted = true;
++                // A prompt opened with the mouse has no focused control yet.
++                // Escape needs its default target before dispatching Back/Toggle.
++                if (cur_event.key.keysym.scancode != SDL_Scancode::SDL_SCANCODE_ESCAPE || recompui::is_prompt_open()) {
++                    activate_input(InputSource::Keyboard);
+ 
+                     if (cur_event.key.keysym.scancode == SDL_Scancode::SDL_SCANCODE_F8) {
+                         if (recompui::config::general::get_debug_mode_enabled()) {
+@@ -796,29 +807,18 @@
+                 }
+ 
+                 float axis_value = axis_event->value * (1 / 32768.0f);
+-                bool* await_stick_return = axis_event->axis == SDL_GameControllerAxis::SDL_CONTROLLER_AXIS_LEFTY
+-                        ? &ui_state->await_stick_return_y
+-                        : &ui_state->await_stick_return_x;
+-                if (fabsf(axis_value) > 0.5f) {
+-                    if (!*await_stick_return) {
+-                        *await_stick_return = true;
+-                        non_mouse_interacted = true;
+-                        int sdl_key = cont_axis_to_key(cur_event.caxis, axis_value);
+-                        if (context_capturing_input && sdl_key) {
+-                            ui_state->context->ProcessKeyDown(convert_sdl_to_rml(sdl_key), 0);
+-                            latest_controller_key_pressed = sdl_key;
+-                            next_repeat_time = clock::now() + start_repeat_delay;
+-                        }
+-                    }
+-                    non_mouse_interacted = true;
+-                    cont_interacted = true;
+-                }
+-                else if (*await_stick_return && fabsf(axis_value) < 0.15f) {
+-                    *await_stick_return = false;
+-                    // Stop pressing the current key if the axis that was released was the one triggering key presses.
+-                    int sdl_key = cont_axis_to_key(cur_event.caxis, axis_value);
+-                    if (sdl_key == latest_controller_key_pressed) {
+-                        latest_controller_key_pressed = SDLK_UNKNOWN;
++                const bool vertical = axis_event->axis == SDL_CONTROLLER_AXIS_LEFTY;
++                bool& await_return = vertical ? ui_state->await_stick_return_y : ui_state->await_stick_return_x;
++                auto& stick = vertical ? stick_y : stick_x;
++                const auto transition = stick.update(axis_value, await_return,
++                    vertical ? SDLK_UP : SDLK_LEFT, vertical ? SDLK_DOWN : SDLK_RIGHT);
++                release_key(transition.released);
++                if (transition.pressed) {
++                    activate_input(InputSource::Controller);
++                    if (context_capturing_input) {
++                        ui_state->context->ProcessKeyDown(convert_sdl_to_rml(transition.pressed), 0);
++                        latest_controller_key_pressed = transition.pressed;
++                        next_repeat_time = clock::now() + start_repeat_delay;
+                     }
+                 }
+                 break;
+@@ -838,7 +838,7 @@
+         }
+ 
+         // If the config menu isn't open and the game has been started and either the escape key or select button are pressed, open the config menu.
+-        if (!config_was_open && ultramodern::is_game_started()) {
++        if (!config_was_open && !recompui::is_prompt_open() && ultramodern::is_game_started()) {
+             bool open_config = false;
+ 
+             switch (cur_event.type) {
+@@ -881,12 +881,6 @@
+         }
+     }
+ 
+-    if (cont_interacted || kb_interacted || mouse_clicked) {
+-        recompui::set_cont_active(cont_interacted);
+-    }
+-
+-    ui_state->update_primary_input(mouse_moved, non_mouse_interacted);
+-    ui_state->update_focus(mouse_moved, non_mouse_interacted);
+ 
+     if (recompui::is_any_context_shown()) {
+         if (recompui::is_context_shown(recompui::get_launcher_context_id())) {
+--- a/recompui/src/config/ui_config.cpp
++++ b/recompui/src/config/ui_config.cpp
+@@ -1,4 +1,7 @@
++// Settings retain a pending Return through Apply/Discard; the header labels
++// leaving the session separately from closing the settings overlay.
+ #include "recompui/config.h"
++#include "elements/ui_button.h"
+ #include "elements/ui_modal.h"
+ #include "elements/ui_icon_button.h"
+ #include "ui_config_page_options_menu.h"
+@@ -19,6 +22,9 @@
+ 
+ namespace recompui {
+     static recompui::TabbedModal *config_modal = nullptr;
++#ifndef __EMSCRIPTEN__
++    static Button* leave_button = nullptr;
++#endif
+ 
+     recomp::config::Config &config::get_config(const std::string &id) {
+         for (auto &[config_id, config] : configs) {
+@@ -156,8 +162,9 @@
+         auto header_right = config_modal->get_header()->get_right();
+ #ifndef __EMSCRIPTEN__
+         // On a page, ending the program leaves it dead: a reload or closing the tab is the way out there.
+-        auto quit_button = config_modal->modal_root_context.create_element<IconButton>(header_right, "icons/Quit.svg", ButtonStyle::Basic);
+-        quit_button->add_pressed_callback([]() {
++        leave_button = config_modal->modal_root_context.create_element<Button>(header_right, "Exit Application", ButtonStyle::Secondary, ButtonSize::Medium);
++        leave_button->set_flex_shrink(0);
++        leave_button->add_pressed_callback([]() {
+             if (ultramodern::is_game_started()) {
+                 recompui::open_return_to_launcher_prompt();
+             } else {
+@@ -193,6 +200,13 @@
+             throw std::runtime_error("Config modal has not been initialized.");
+         }
+ 
++#ifndef __EMSCRIPTEN__
++        ContextId previous = try_close_current_context();
++        config_modal->modal_root_context.open();
++        leave_button->set_text(ultramodern::is_game_started() ? "Return to Launcher" : "Exit Application");
++        config_modal->modal_root_context.close();
++        if (previous != ContextId::null()) previous.open();
++#endif
+         config_modal->open();
+     }
+ 
+--- a/recompui/src/composites/ui_prompt.cpp
++++ b/recompui/src/composites/ui_prompt.cpp
+@@ -1,3 +1,5 @@
++// Finish hiding the old prompt before invoking its action, so actions may
++// safely open another prompt (including Apply/Discard followed by Return).
+ #include <mutex>
+ 
+ #include "recompui.h"
+@@ -24,11 +26,10 @@
+     {
+         std::lock_guard lock{ prompt_state.mutex };
+         confirm_action = std::move(prompt_state.confirm_action);
+-    }
+-    if (confirm_action) {
+-        confirm_action();
++        prompt_state.cancel_action = {};
+     }
+     recompui::hide_context(prompt_state.ui_context);
++    if (confirm_action) confirm_action();
+ }
+ 
+ void run_cancel_callback() {
+@@ -36,16 +37,30 @@
+     {
+         std::lock_guard lock{ prompt_state.mutex };
+         cancel_action = std::move(prompt_state.cancel_action);
+-    }
+-    if (cancel_action) {
+-        cancel_action();
++        prompt_state.confirm_action = {};
+     }
+     recompui::hide_context(prompt_state.ui_context);
++    if (cancel_action) cancel_action();
+ 
+     // TODO nav: focus on return_element_id
+     // or just remove it as the usage of the prompt can change now
+ }
+ 
++namespace recompui {
++class PromptRoot final : public Element {
++    void process_event(const Event& event) override {
++        if (event.type != EventType::MenuAction) return;
++        const auto action = std::get<EventMenuAction>(event.variant).action;
++        // B/View or Escape dismiss choices just like the visible Cancel button.
++        // Notifications without controls (for example mod installation) stay open.
++        if ((action == MenuAction::Back || action == MenuAction::Toggle) &&
++            prompt_state.cancel_button->get_display() != Display::None) run_cancel_callback();
++    }
++public:
++    PromptRoot(ResourceId id, Element* parent) : Element(id, parent, Events(EventType::MenuAction)) {}
++};
++}
++
+ void recompui::init_prompt_context() {
+     ContextId context = create_context();
+ 
+@@ -55,7 +70,7 @@
+ 
+     prompt_state.ui_context = context;
+ 
+-    Element* window = context.create_element<Element>(context.get_root_element());
++    Element* window = context.create_element<PromptRoot>(context.get_root_element());
+     window->set_display(Display::Flex);
+     window->set_flex_direction(FlexDirection::Column);
+     window->set_background_color(theme::color::Transparent);
+@@ -247,15 +262,7 @@
+ }
+ 
+ void recompui::close_prompt() {
+-    std::lock_guard lock{ prompt_state.mutex };
+-
+-    if (recompui::is_context_shown(prompt_state.ui_context)) {
+-        if (prompt_state.cancel_action) {
+-            prompt_state.cancel_action();
+-        }
+-
+-        recompui::hide_context(prompt_state.ui_context);
+-    }
++    if (recompui::is_prompt_open()) run_cancel_callback();
+ }
+ 
+ bool recompui::is_prompt_open() {
+--- /dev/null
++++ b/recompui/src/base/ui_menu_input.h
+@@ -0,0 +1,25 @@
++#pragma once
++#include <cmath>
++
++namespace recompui {
++// Store the pressed direction: a neutral sample has no sign with which to
++// reconstruct Up/Left. Hysteresis also suppresses sticks held across menus.
++class StickNavigation {
++    int held = 0;
++public:
++    struct Transition { int pressed = 0; int released = 0; };
++    int release() { int key = held; held = 0; return key; }
++    Transition update(float value, bool& await_return, int negative, int positive) {
++        if (std::abs(value) < 0.15f) {
++            await_return = false;
++            return {0, release()};
++        }
++        if (std::abs(value) > 0.5f && !await_return) {
++            await_return = true;
++            held = value < 0 ? negative : positive;
++            return {held, 0};
++        }
++        return {};
++    }
++};
++}

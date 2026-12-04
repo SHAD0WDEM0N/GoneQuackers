@@ -1,0 +1,9 @@
+<svg
+                   viewBox="0 0 120 100" fill="none">
+                <path d="M18 68 C45 34, 88 22, 108 32 C94 52, 68 66, 30 76 Z"
+                      fill="#FFFFFF" stroke="#002366" stroke-width="4"/>
+                <path d="M22 74 C54 52, 92 48, 112 60 C92 76, 62 82, 26 82 Z"
+                      fill="#E6F0FF" stroke="#002366" stroke-width="4"/>
+                <path d="M20 80 C48 72, 78 76, 94 88 C72 95, 44 92, 18 86 Z"
+                      fill="#FFBE0B" stroke="#7C1D00" stroke-width="3.5"/>
+              </svg>

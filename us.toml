@@ -1,0 +1,272 @@
+# N64Recomp's configuration for Donald Duck: Goin' Quackers (USA), SHA-1 e31a7567d408c890065029ba537f830765b17d94: it
+# reads the game's code out of the ROM by the symbols in syms/ (tools/gen_syms.py, from the ROM alone) and writes
+# RecompiledFuncs/ (tools/recompile.sh). The code is stored raw in the ROM, so there is nothing to decompress first.
+[input]
+# The ROM header's entrypoint, the start of the boot segment.
+entrypoint = 0x80000400
+# Paths are relative to this file.
+symbols_file_path = "syms/ddgq.us.syms.toml"
+rom_file_path = "roms/ddgq.us.z64"
+output_func_path = "RecompiledFuncs"
+use_absolute_symbols = true
+
+[patches]
+# libultra's internals (its exception handler, the managers' threads, the raw SI and PI access) are N64Recomp's own
+# ignored functions, by the names syms/ gives them: the runtime replaces what calls them.
+
+# Spins. The runtime runs one game thread at a time and switches only when the running one calls into it, where a
+# console's interrupts preempt any thread. The game waits for its controller thread (func_80084030, woken by the SI's
+# messages) to finish a Controller Pak request by spinning on that thread's state byte, 0x800C0B28, until it is 0
+# (func_80084024 reads it): each pass yields, or the controller thread never runs and the game freezes at boot, on the
+# screen after it reads the pak.
+[[patches.hook]]
+func = "func_800843FC"
+before_vram = 0x80084414
+text = "{ void yield_self(uint8_t*); if (ctx->r2 != 0) yield_self(rdram); }"
+
+[[patches.hook]]
+func = "func_800F7378"
+before_vram = 0x800F75D0
+text = "{ void yield_self(uint8_t*); if (ctx->r2 != 0) yield_self(rdram); }"
+
+# Each frame the main thread waits in func_80084C18 for 0x800CA1F8 to be 0 and 0x800EBA68 to be 1, which the
+# controller thread sets as it finishes reading the controllers: each pass that waits yields.
+[[patches.hook]]
+func = "func_80084C18"
+before_vram = 0x80084C24
+text = "{ void yield_self(uint8_t*); if (ctx->r2 != 0) yield_self(rdram); }"
+
+[[patches.hook]]
+func = "func_80084C18"
+before_vram = 0x80084C3C
+text = "{ void yield_self(uint8_t*); if (ctx->r3 != ctx->r2) yield_self(rdram); }"
+
+# One frame a VI at most. The game's scheduler thread (func_800846E0) counts each retrace in 0x800C0A50, and as a frame
+# starts func_800839EC copies that count to 0x800C0A54, which keys the frame's cache of texture loads: a texture's load
+# block is written into the list once a frame, its address and the frame's count kept in the texture (+0x8, +0xC), and
+# a later draw of it in the same count only calls that block (func_8008AEAC). There is one display list buffer, so a
+# frame that starts in the same VI as the one before calls blocks that frame wrote where its own commands now go: a
+# console's CPU never builds two frames in one VI, the recomp's does in well under a millisecond. Such a call can land
+# on itself, which RT64 follows until the page runs out of memory. So a frame that would start in the VI before's count
+# waits for the next retrace, as each pass yields.
+[[patches.hook]]
+func = "func_800839EC"
+before_vram = 0x80083B2C
+text = "{ void yield_self(uint8_t*); static int32_t last = -1; while (MEM_W(0, (gpr)(int32_t)0x800C0A50) == last) yield_self(rdram); last = MEM_W(0, (gpr)(int32_t)0x800C0A50); MEM_W(0, (gpr)(int32_t)0x800C0A54) = last; }"
+
+# Skip Newscast (src/game/newscast.cpp): as each frame starts, a press of Start while a new game's newscast plays skips
+# it, when the option is on, by reloading the lab with the bytes its script reads as "newscast seen" set. A level change
+# from a test's --input script (main.cpp) is made there too.
+[[patches.hook]]
+func = "func_800839EC"
+before_vram = 0x800839EC
+text = "{ void dq_newscast_frame(uint8_t*); void dq_script_frame(uint8_t*); dq_newscast_frame(rdram); dq_script_frame(rdram); }"
+
+# The sound engine's queue of calls (func_800AA59C adds a function and its argument to the array at 0x800DBE24, counted
+# in 0x800DBE1C) has room for 0x800DBE20's count, 250, and never checks it. A synthesizer player (func_800AA5F4) runs
+# and empties it as each audio frame is made, but it is filled at each retrace too: func_800AB198 adds the stop of
+# each voice that has finished, every retrace until the stop runs. The scheduler starts no audio task while the RSP
+# has a graphics task, which in the runtime lasts until RT64 has read its list, so a list that takes long to read (on
+# lavapipe, RT64 building a pipeline on the CPU) makes no audio frames, and after about 84 retraces the queue runs past
+# its end into the voice table the heap put after it (0x800DBDF8). The next retrace calls a voice argument there as a
+# function: "Failed to find function at 0x8019B...". A console's audio never waits that long. So an addition that
+# finds the queue full is dropped: those stops are added again each retrace until the queue has run.
+[[patches.hook]]
+func = "func_800AA59C"
+before_vram = 0x800AA59C
+text = "if (MEM_W(0, (gpr)(int32_t)0x800DBE1C) >= MEM_W(0, (gpr)(int32_t)0x800DBE20)) { ctx->r2 = 1; return; }"
+
+# The music's event queue. libultra's sequence player (alSeqpNew) keeps a fixed pool of events, and among them one that
+# its voice handler (__seqpVoiceHandler) posts again, an audio frame (+0x5C) later, each time it comes: type 9, the
+# player's wake-up, which runs what the game posted since (alSeqpSendMidi's and n_alSeqpSetVol's events, each 0 us
+# away; none of them is type 9). alEvtqPostEvent drops an event when the pool has none left. While the audio is held
+# back (above) the game goes on sending its music's MIDI messages each retrace, and on lavapipe the title's first attract
+# demo held it back long enough for 446 to find the pool empty and the wake-up's repost after them, so the handler's
+# loop over events 0 us away never ended: alEvtqNextEvent on an empty queue gives one 0 us away. The program froze on the
+# demo's first frame, the audio thread spinning. So an event other than the wake-up that would take the pool's last
+# one is dropped, which keeps it for the wake-up: the dropped ones are what a console, never held back that long, would
+# have played over those seconds.
+[[patches.hook]]
+func = "alEvtqPostEvent"
+before_vram = 0x8000F984
+text = "if (MEM_H(0, ctx->r5) != 9) { gpr item = MEM_W(0, ctx->r4); if (item == 0 || MEM_W(0, item) == 0) return; }"
+
+# The Controller Pak manager's font. Held at boot, Start opens the game's pak manager, and func_800F3E00 decodes its font
+# from the ROM with CPU loads from the cartridge's address (0xB0000B70), which the runtime doesn't map: the program
+# crashed a few seconds in. src/game/pak_manager.cpp does the decode from the ROM the runtime holds in its place.
+[[patches.hook]]
+func = "func_800F3E00"
+before_vram = 0x800F3E00
+text = "{ void dq_pak_manager_font(uint8_t*, recomp_context*); dq_pak_manager_font(rdram, ctx); return; }"
+
+# A menu's backdrop clears black. Each frame func_80082D04 clears the colour image with a fill of the viewport's colour
+# (+0x7C, the level's fog), or of black where 0x800C3D65 is set (the Controller Pak's
+# screens). While a menu shows its backdrop (the pause menu and its pages), a script sets 0x800C0640, and
+# func_8008E718 draws the menu's opaque gradient (func_800931E8) over the whole 4:3 in place of the level's sky, so on
+# a console the fill never shows. RT64 widens a fill of the whole screen to the window's edges but keeps the gradient
+# and the swirl drawn over it at 4:3, so in a wide picture the fill showed either side as the level's colour. With
+# 0x800C0640 set the clear takes its black fill.
+[[patches.hook]]
+func = "func_80082D04"
+before_vram = 0x80082EF0
+text = "if (MEM_BU(0, (gpr)(int32_t)0x800C0640) != 0) ctx->r3 = 1;"
+
+# The frame's clear in a wide picture. func_80028D58 calls func_80082D04 at 0x80028F2C with its flags in a2: 3 (the
+# colour image and the depth buffer) where the byte at 0x800BF540 is set and the word at 0x800F0790 clear, else 2 (the
+# depth buffer alone): 11 of the 24 levels, whose sky and scenery cover a 4:3 screen. A wide picture shows past them,
+# where nothing was cleared, so the 3D left trails there; src/game/widescreen.cpp has the colour cleared too (none at
+# Original).
+[[patches.hook]]
+func = "func_80028D58"
+before_vram = 0x80028F2C
+text = "{ gpr dq_clear_flags(gpr); ctx->r6 = dq_clear_flags(ctx->r6); }"
+
+# Widescreen culling. func_80093B8C sets a camera up for a frame: its fields of view (+0x64 across, +0x68 up), its
+# projection (guPerspective) and the four planes at +0x98 that the game tests what it draws against, built for 4:3.
+# RT64 widens the 3D to the window but the game left out whatever was past those planes, so in a wide picture objects
+# and pieces of the level popped in and out at its sides. Every camera mode joins at 0x800940E8 with the planes
+# written, where src/game/widescreen.cpp widens the left and right ones as RT64 widens the picture (none at Original).
+[[patches.hook]]
+func = "func_80093B8C"
+before_vram = 0x800940E8
+text = "{ void dq_widen_cull_planes(uint8_t*, gpr); dq_widen_cull_planes(rdram, ctx->r16); }"
+
+# The game's letterbox overlay, not the camera: the two FILLRECTs are complete
+# at a2 + 0 and +8 here. Widescreen may hide just those commands while retaining
+# all surrounding state and the routine's menu countdown (src/game/widescreen.cpp).
+[[patches.hook]]
+func = "func_8008EC5C"
+before_vram = 0x8008EE6C
+text = "{ void dq_letterbox_rectangles(uint8_t*, gpr); dq_letterbox_rectangles(rdram, ctx->r6); }"
+
+# The 2D drawer, func_80091C5C, writes a scaled texture rectangle's command (at a1) from its rectangle struct (s1) at
+# 0x8009268C, where src/game/widescreen.cpp makes a full-screen one (the fades) span the screen so RT64 stretches it
+# across a wide picture, and keeps the tiles of a big image (the title logo's) from overlapping and their texture
+# coordinates inside the tile.
+[[patches.hook]]
+func = "func_80091C5C"
+before_vram = 0x8009268C
+text = "{ void dq_fix_rect(uint8_t*, gpr, gpr); dq_fix_rect(rdram, ctx->r17, ctx->r5); }"
+
+# The sprites' clip to the screen, func_80091AF0, which the 2D drawer (func_80091C5C) draws one through: at its start
+# src/game/widescreen.cpp draws one that reaches past a 4:3 screen's edges out to the wide picture's (none at Original,
+# nor for the rings' HUD below) and returns the list's end, and the game's own clip runs for the rest.
+[[patches.hook]]
+func = "func_80091AF0"
+before_vram = 0x80091AF0
+text = "{ int dq_wide_sprite(uint8_t*, recomp_context*); if (dq_wide_sprite(rdram, ctx)) return; }"
+
+# The HUD's pass, func_800B439C: its bars and icons (until func_800B42C0 returns, at 0x800B464C) and then its text, from
+# func_800BB0F0, until it returns at 0x800B4684. Each bar, icon and letter is a sprite that func_800912C4 has the 2D
+# drawer (func_80091C5C) write at 0x80091778 (the list in a0, its rectangle in a1, the screen in a3) and that ends the
+# list at 0x80091780 (v0), and func_800BB0F0 draws a text entry with func_800BB7FC at 0x800BB29C.
+# src/game/widescreen.cpp draws the HUD from the wide picture's edges there (none at Original).
+[[patches.hook]]
+func = "func_800B439C"
+before_vram = 0x800B439C
+text = "{ void dq_hud_start(); dq_hud_start(); }"
+
+[[patches.hook]]
+func = "func_800B439C"
+before_vram = 0x800B464C
+text = "{ void dq_hud_icons_end(); dq_hud_icons_end(); }"
+
+[[patches.hook]]
+func = "func_800B439C"
+before_vram = 0x800B4684
+text = "{ void dq_hud_end(); dq_hud_end(); }"
+
+[[patches.hook]]
+func = "func_800912C4"
+before_vram = 0x80091778
+text = "{ gpr dq_hud_sprite(uint8_t*, gpr, gpr, gpr); ctx->r4 = dq_hud_sprite(rdram, ctx->r4, ctx->r5, ctx->r7); }"
+
+[[patches.hook]]
+func = "func_800912C4"
+before_vram = 0x80091780
+text = "{ gpr dq_hud_sprite_end(uint8_t*, gpr); ctx->r2 = dq_hud_sprite_end(rdram, ctx->r2); }"
+
+[[patches.hook]]
+func = "func_800BB0F0"
+before_vram = 0x800BB29C
+text = "{ void dq_hud_text_start(uint8_t*); dq_hud_text_start(rdram); }"
+
+[[patches.hook]]
+func = "func_800BB0F0"
+before_vram = 0x800BB2A4
+text = "{ void dq_hud_text_end(uint8_t*); dq_hud_text_end(rdram); }"
+
+# The rings' HUD (a star's and Donald's counters at the top corners), objects the game places on the screen and draws
+# as sprites through func_80091AF0 while the byte at 0x800BF7E0 is set: each rectangle the 2D drawer (func_80091C5C)
+# writes meanwhile, at its start (the list in a0, the rectangle in a1) and once it has the list's end in v0, at
+# 0x80092884. src/game/widescreen.cpp draws them from the wide picture's edges there, and the same hooks draw the
+# picture a level without a colour clear draws behind everything as its sky, four rectangles each a quarter of the
+# screen, out to the wide picture's edges (none at Original).
+
+[[patches.hook]]
+func = "func_80091C5C"
+before_vram = 0x80091C5C
+text = "{ gpr dq_rings_rect(uint8_t*, gpr, gpr); ctx->r4 = dq_rings_rect(rdram, ctx->r4, ctx->r5); }"
+
+[[patches.hook]]
+func = "func_80091C5C"
+before_vram = 0x80092884
+text = "{ gpr dq_rings_rect_end(uint8_t*, gpr); ctx->r2 = dq_rings_rect_end(rdram, ctx->r2); }"
+
+# The scene transition's start, func_800F7378, loads the transition's map with func_800277DC at 0x800F7478 into the
+# framebuffer at v0 plus a0 (added in the call's delay slot). src/game/transition.cpp waits there until that framebuffer
+# isn't the one shown.
+[[patches.hook]]
+func = "func_800F7378"
+before_vram = 0x800F7478
+text = "{ void dq_wait_framebuffer_hidden(uint8_t*, gpr); dq_wait_framebuffer_hidden(rdram, ctx->r2 + ctx->r4); }"
+
+# A menu's backdrop gradient: func_800931E8 makes each vertex's colour from its place (its x read into v0 at 0x80093348,
+# the vertex in t0) and then writes the display list that draws them, at 0x80093478. src/game/widescreen.cpp spreads
+# them across a wide picture there (none at Original) and gives the colours the x they had.
+[[patches.hook]]
+func = "func_800931E8"
+before_vram = 0x80093348
+text = "{ gpr dq_backdrop_x(uint8_t*, gpr, gpr); ctx->r2 = dq_backdrop_x(rdram, ctx->r8, ctx->r2); }"
+
+[[patches.hook]]
+func = "func_800931E8"
+before_vram = 0x80093478
+text = "{ void dq_widen_backdrop(uint8_t*); dq_widen_backdrop(rdram); }"
+
+# An animation's last frame. Each frame func_800282A8 steps an actor's animation player (s0 in func_80036930, its
+# animation in s3, whose first halfword is its count of frames). Where the player's frame didn't move the frame before
+# (+0xC3 set), func_80036930 takes a quick step: it works the frame out from the time (+0xCE frames a second since
+# +0xB4, by the engine's clock in milliseconds at 0x800E1BC4, or one on while 0x800BF6F0 steps the game a frame at a
+# time) and, at the last, sets +0x8F, which a script reads as the animation finished (func_80038B60). Otherwise func_80036B88 takes the full step, which first loops the
+# animation or starts the next one if the frame is the last, and then moves the frame on. An actor that takes the full
+# step every frame as well (+0xE8 set: the people Donald talks to) took both in one frame when the quick step reached
+# the last frame, and the full step looped the animation before any script saw +0x8F. A talk's script waits for the
+# speaker's end-of-talk animation to finish before it gives Donald back his controls, so a talk often held Donald for
+# good while the speaker went on talking: most times at 60 frames a second, where most frames don't move an animation,
+# and less often at the game's 30. Where the quick step would reach the last frame of an animation longer than one, +0xC3 is cleared, so
+# the full step reaches it and sets +0x8F, and the loop comes a frame later, as when each frame moves.
+[[patches.hook]]
+func = "func_80036930"
+before_vram = 0x800369D4
+text = "if (MEM_BU(0xC3, ctx->r16) != 0) { uint32_t n = MEM_HU(0, ctx->r19); uint32_t f = MEM_W(0, (gpr)(int32_t)0x800BF6F0) != 0 ? (uint32_t)MEM_HU(0x74, ctx->r16) + 1 : (uint32_t)((int32_t)MEM_BU(0xCE, ctx->r16) * (int32_t)(MEM_W(0, (gpr)(int32_t)0x800E1BC4) - MEM_W(0xB4, ctx->r16))) / 1000; if (n > 1 && f >= n) MEM_B(0xC3, ctx->r16) = 0; }"
+
+# The idle thread (func_800004C0, once it has started the game's threads) is a watchdog: it waits for the main thread's
+# OSThread state to read 1, libultra's OS_STATE_STOPPED, and then breaks. The runtime keeps its own states in that
+# field, where 1 is QUEUED, so it would break while the game runs. The runtime has no idle thread to stand in for, so
+# it waits there for good and lets the other threads run.
+[[patches.hook]]
+func = "func_800004C0"
+before_vram = 0x80000698
+text = "{ void pause_self(uint8_t*); pause_self(rdram); }"
+
+# A scene's fog. func_800875CC makes a fog light's multiplier and offset from its near and far distances (f20, f22) and
+# its fog's start and end (f24, f26), and stops the game with its assertion (func_8008498C, which breaks, and the runtime
+# closes the program for it) when far isn't past near or end isn't past start. Rayman 2, on the same engine, has a
+# cutscene whose script pulls the fog's end in by growing steps until one, in a slow frame, put it past the start, and
+# the program closed. Out of order, far and end are put just past near and start before the checks, which draws the
+# scene fogged over.
+[[patches.hook]]
+func = "func_800875CC"
+before_vram = 0x80087658
+text = "if (!(ctx->f20.fl < ctx->f22.fl)) ctx->f22.fl = ctx->f20.fl + 1.0f; if (!(ctx->f24.fl < ctx->f26.fl)) ctx->f26.fl = ctx->f24.fl + 1.0f;"

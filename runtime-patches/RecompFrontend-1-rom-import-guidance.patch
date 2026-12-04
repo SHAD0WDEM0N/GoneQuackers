@@ -1,0 +1,20 @@
+--- a/recompui/src/base/ui_launcher.cpp
++++ b/recompui/src/base/ui_launcher.cpp
+@@ -419,7 +419,7 @@
+                         recompui::message_box("Failed to open ROM file.");
+                         break;
+                     case recomp::RomValidationError::NotARom:
+-                        recompui::message_box("This is not a valid ROM file.");
++                        recompui::message_box("Select an uncompressed N64 ROM (.z64, .n64 or .v64).\nIf your game is in a .7z or .zip archive, extract it first.");
+                         break;
+                     case recomp::RomValidationError::IncorrectRom:
+                         recompui::message_box("This ROM is not the correct game.");
+@@ -429,7 +429,7 @@
+                         break;
+                     case recomp::RomValidationError::IncorrectVersion:
+                         recompui::message_box(
+-                                "This ROM is the correct game, but the wrong version.\nThis project requires the NTSC-U N64 version of the game.");
++                                "This ROM is the correct game, but its contents do not match the supported USA N64 revision.\nOther regions, revisions and patched ROMs are not supported.");
+                         break;
+                     case recomp::RomValidationError::OtherError:
+                         recompui::message_box("An unknown error has occurred.");

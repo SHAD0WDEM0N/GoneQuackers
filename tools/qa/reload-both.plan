@@ -1,0 +1,7 @@
+# Both records must be read in a new process without input or pak writes.
+range booted 800C0A50 40 10000000 90 0
+wait main-menu 800E1B54 DFDFDFDF 4D454E55 120 1000
+find loaded-AAA 41414120 3030302E 90 0
+find loaded-BBB 42424220 3030302E 90 0
+hold read-only 3 0 0 0
+end reload-both

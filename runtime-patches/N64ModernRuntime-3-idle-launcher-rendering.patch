@@ -1,0 +1,34 @@
+--- a/ultramodern/include/ultramodern/config.hpp
++++ b/ultramodern/include/ultramodern/config.hpp
+@@ -84,6 +84,7 @@
+ 
+         const GraphicsConfig& get_graphics_config();
+         void set_graphics_config(const GraphicsConfig& new_config);
++        void set_launcher_rendering_enabled(bool enabled);
+ 
+         NLOHMANN_JSON_SERIALIZE_ENUM(ultramodern::renderer::Resolution, {
+             {ultramodern::renderer::Resolution::Original, "Original"},
+--- a/ultramodern/src/events.cpp
++++ b/ultramodern/src/events.cpp
+@@ -395,6 +395,11 @@
+ 
+ void set_dummy_vi(bool odd);
+ 
++static std::atomic_bool launcher_rendering_enabled{true};
++void ultramodern::renderer::set_launcher_rendering_enabled(bool enabled) {
++    launcher_rendering_enabled.store(enabled);
++}
++
+ void vi_thread_func() {
+     ultramodern::set_native_thread_name("VI Thread");
+     // This thread should be prioritized over every other thread in the application, as it's what allows
+@@ -449,6 +454,9 @@
+             //printf("Skipped % " PRId64 " frames in VI interupt thread!\n", new_total_vis - total_vis - 1);
+         }
+         total_vis = new_total_vis;
++        // An external game session owns the viewport. Keep the host responsive
++        // without submitting launcher GPU workloads behind it.
++        if(!ultramodern::is_game_started() && !launcher_rendering_enabled.load())continue;
+ 
+         // If the game hasn't started yet, set a dummy VI mode and origin.
+         if (!ultramodern::is_game_started()) {

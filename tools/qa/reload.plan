@@ -1,0 +1,7 @@
+# Read the saved slot after a new process starts, before any buttons are pressed.
+range booted 800C0A50 40 10000000 90 0
+wait main-menu 800E1B54 DFDFDFDF 4D454E55 120 1000
+find loaded-AAA 41414120 3030302E 90 0
+mark profile-read-from-pak
+hold read-only 3 0 0 0
+end reload-AAA

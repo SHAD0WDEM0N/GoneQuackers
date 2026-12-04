@@ -1,0 +1,72 @@
+--- a/librecomp/include/librecomp/game.hpp
++++ b/librecomp/include/librecomp/game.hpp
+@@ -40,6 +40,10 @@
+         void (*thread_create_callback)(uint8_t* rdram, recomp_context* context) = nullptr;
+ 
+         void (*on_init_callback)(uint8_t* rdram, recomp_context* context) = nullptr;
++
++        // Optional canonical size for dumps with trailing FF padding. The normalized ROM must still match rom_hash.
++        // Zero keeps the existing behavior of hashing the complete input.
++        size_t expected_rom_size = 0;
+ 
+         std::u8string stored_filename() const;
+     };
+--- a/librecomp/src/recomp.cpp
++++ b/librecomp/src/recomp.cpp
+@@ -14,6 +14,7 @@
+ #include <cinttypes>
+ #include <cuchar>
+ #include <charconv>
++#include <algorithm>
+ 
+ #include "recomp.h"
+ #include "librecomp/overlays.hpp"
+@@ -249,8 +250,8 @@
+     }
+ 
+     out_file.write(reinterpret_cast<const char*>(data.data()), data.size());
+-
+-    return true;
++    out_file.close();
++    return out_file.good();
+ #endif
+ }
+ 
+@@ -430,6 +431,11 @@
+ 
+     if (rom_data.empty()) {
+         return recomp::RomValidationError::FailedToOpen;
++    }
++
++    // A ROM header includes the byte-order signature and internal title used below.
++    if (rom_data.size() < 0x40 || rom_data.size() < 0x20 + game_entry.internal_name.size()) {
++        return recomp::RomValidationError::NotARom;
+     }
+ 
+     // Pad the rom to the nearest multiple of 4 bytes.
+@@ -450,6 +456,14 @@
+             break;
+     }
+ 
++    // Some cartridge dumps pad the same game to a larger size. Discard only an all-FF tail when the game opts in,
++    // then require the full canonical hash as before: a changed game or a non-FF tail remains unsupported.
++    if (game_entry.expected_rom_size != 0 && rom_data.size() > game_entry.expected_rom_size &&
++        std::all_of(rom_data.begin() + game_entry.expected_rom_size, rom_data.end(),
++            [](uint8_t byte) { return byte == 0xFF; })) {
++        rom_data.resize(game_entry.expected_rom_size);
++    }
++
+     if (!check_hash(rom_data, game_entry.rom_hash)) {
+         const std::string_view name{ reinterpret_cast<const char*>(rom_data.data()) + 0x20, game_entry.internal_name.size()};
+         if (name == game_entry.internal_name) {
+@@ -465,7 +479,9 @@
+         }
+     }
+ 
+-    write_file(config_path / game_entry.stored_filename(), rom_data);
++    if (!write_file(config_path / game_entry.stored_filename(), rom_data)) {
++        return recomp::RomValidationError::OtherError;
++    }
+     
+     return recomp::RomValidationError::Good;
+ }

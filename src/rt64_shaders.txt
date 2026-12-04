@@ -1,0 +1,393 @@
+# The RT64 shaders the web page builds: one shader description a line, other mode L and H, color combiner L and H,
+# flags, in hex. RT64 specializes each one's WGSL when the page is built and builds them with the game waiting: those
+# above the first "section" line before the game starts, and a level's section when the level first draws with its
+# shaders, so that nothing draws with the ubershader, which integrated graphics can't afford (N64Recomp-browser's
+# docs/porting.md, Prebuilt shader lists).
+#
+# Recorded by code, not by playing: node lib/N64Recomp-browser/tools/record_shaders.mjs tools/shader_plan.json build/web
+# roms/ddgq.us.z64 src/rt64_shaders.txt (its header says how), on tools/build_web.sh's page. Section 0 is the
+# launcher, the boot (the logos and the title), the main menu, a new game's newscast and the world map (mapmonde),
+# reached with Start and A as a player does. Then a section a level of the game's table of levels, each reached from
+# the world map by tools/survey.js's go(), as the game's own exits change level, and walked about for 15 s of the
+# game's time. The plan's last section, pause, goes into section 0: the pause menu, which comes up in any level and
+# asks for its shaders a few at once, fewer than a section's build waits for, paused in trail. Not recorded: the
+# levels past their starts, the bosses' fights and the game's other cutscenes. Flags follow settings (filtering, HDR,
+# MSAA, upscaling), so a change to one of those defaults means recording again. Section 0's last two lines are added
+# by hand, so keep them when recording again: the boot asks for the first in some runs of the plan and not others (the
+# recording didn't, three of a page's boot checks, the plan's first 20 s, did), and the second is the Controller Pak
+# manager's, which Start held through the boot opens (Enter held for 4 s from Start Game) and the plan never reaches.
+# The title's attract demos are recorded after the plan, into their levels' sections, by tools/shader_plan_demos.json
+# with record_shaders.mjs's --add (its header says how).
+c8112230 0018ac4f fc127fff fffff238 0803540e
+c8112230 0018ac4f fc127fff fffff238 088a000e
+c8112230 0018ac4f fc127fff fffff238 0803100e
+c8113078 0018ac4f fc127fff fffff238 0803540e
+c8113078 0018ac4f fc127fff fffff238 0803100e
+c8112230 0018ac4f fc527fff fffffa38 0800000e
+c8112230 0018ac4f fc127fff fffff238 0803540a
+c8112230 0018ac4f fcffffff fffcf238 0803540e
+c8104a50 00182c4f fc122bff fffffe38 0807100a
+c8112230 00182c4f fc527fff fffffa38 0800000e
+c8104a50 00182c4f fcffabff fffcfe38 0807540a
+c8113078 0018ac4f fc127fff fffff238 0803540a
+0c184244 00102c4f fc527fff ff16f43f 0805540b
+0c184244 00103cff fcfffe03 fffdf7f8 0000000b
+c4104a54 00102cff fc1279ff ff14f43f 0807540b
+c8104a50 00182c4f fc527fff fffffa38 0800000a
+c8104a50 0018ac4f fc121bff fffffe38 0803540e
+c8104a50 0018ac4f fc121bff fffffe38 0803540a
+c8104a50 0018ac4f fc527fff fffffa38 0800000a
+c8113078 0018ac4f fc127fff fffff238 088a000e
+c8112078 0018ac4f fc127fff fffff238 088a000e
+c8112078 0018ac4f fc527fff fffffa38 0800000e
+c8112078 0018ac4f fc127fff fffff238 0803100e
+c8112078 0018ac4f fc127fff fffff238 0803540e
+0f0a700d 0000acff fcffffff fffcf279 0803540b
+c8112078 0018ac4f fc527fff fffffa38 0800000a
+c8112078 0018ac4f fc127fff fffff238 088a000a
+c8113078 0018ac4f fc127fff fffff238 088a000a
+c81049d8 0018ac4f fc121bff fffffe38 0803540e
+0c184244 00103c4f fcffffff fffffa38 0800000b
+00504244 0010ac4f fcffffff ff14f23f 088a002b
+00552078 0008ac4f fc127e24 fffff3f9 088a000a
+00504a54 0010acff fc127fff ff14f23f 0803542b
+c8112230 0018ac4f fc527fff fffffa38 0800000a
+section trail
+c7024004 0010ac4f fc127fff fffcce38 0803540b
+c411307d 0010acff fc127fff fffcf238 0803540b
+c81049d8 00182c4f fc522bff fffffe38 0aacaa0a
+c81049d8 00182c4f fcffabff fffcfe38 0807540a
+c81049d8 0018ac4f fc121bff fffffe38 0803540a
+c8112078 0018ac4f fc127fff fffff238 0803540a
+c81049d8 00182c4f fc122bff fffffe38 0807540a
+c8104a50 00182c4f fc522bff fffffe38 0aacaa0a
+c8104a50 00182c4f fc122bff fffffe38 0807540a
+c4104a54 00102cff fc527fff ff16f43f 0805540b
+c4104a54 0010acff fc127fff ff14f23f 0803540b
+c8112078 00182c4f fc527fff fffffa38 0800000e
+c8112078 00182c4f fc527fff fffffa38 0800000a
+00504244 0010ac4f fcffffff ff14f23f 0803542b
+section thehike
+c7024004 0010ac4f fc127fff fffcce38 0803540b
+c411307d 0010acff fc127fff fffcf238 0803540b
+c81049d8 00182c4f fc522bff fffffe38 0aacaa0a
+c81049d8 00182c4f fcffabff fffcfe38 0807540a
+c4104a54 0010acff fc127fff ff14f23f 0803540b
+c8112078 0018ac4f fc127fff fffff238 0803540a
+c81049d8 00182c4f fc122bff fffffe38 0807540a
+c81049d8 0018ac4f fc121bff fffffe38 0803540a
+c8112078 00182c4f fc527fff fffffa38 0800000e
+c8112078 00182c4f fc527fff fffffa38 0800000a
+section brush
+c7024004 0010ac4f fc127fff fffcce38 0803540b
+c8113078 0018ac4f fc127fff fffff238 0803100a
+c8112078 0018ac4f fc127fff fffff238 0803540a
+c411307d 0010acff fc127fff fffcf238 0803540b
+c81049d8 00182c4f fc522bff fffffe38 0aacaa0a
+c81049d8 00182c4f fcffabff fffcfe38 0807540a
+c81049d8 00182c4f fc122bff fffffe38 0807540a
+c8112078 00182c4f fc527fff fffffa38 0800000e
+c8112078 00182c4f fc527fff fffffa38 0800000a
+section forest_chase
+00552078 0008ac4f fc127e24 fffff3f9 0803540e
+00552078 0008ac4f fc127e24 fffff3f9 088a000e
+00552078 0008ac4f fc127e24 fffff3f9 0803100e
+00553078 0008ac4f fc127e24 fffff3f9 0802440a
+00553078 0008ac4f fc127e24 fffff3f9 0803540e
+00553078 0008ac4f fc127e24 fffff3f9 0803100e
+c8112078 0018ac4f fc127fff fffff238 0803540a
+c81049d8 0018ac4f fc121bff fffffe38 0803540a
+c81049d8 00182c4f fc122bff fffffe38 0807540a
+section forest_1_b
+c7024004 0010ac4f fc127fff fffcce38 0803540b
+c8113078 0018ac4f fc127fff fffff238 0803100a
+c81049d8 00182c4f fc522bff fffffe38 0aacaa0a
+c81049d8 00182c4f fcffabff fffcfe38 0807540a
+c8112078 0018ac4f fc127fff fffff238 0803540a
+c81049d8 00182c4f fc122bff fffffe38 0807540a
+c81049d8 00182c4f fc122bff fffffe38 088e000a
+section forest_boss
+c7024004 0010ac4f fc127fff fffcce38 0803540b
+c8112078 0018ac4f fc127fff fffff238 0803540a
+c411307d 0010acff fc127fff fffcf238 0803540b
+c81049d8 00182c4f fc522bff fffffe38 0aacaa0a
+c81049d8 00182c4f fc122bff fffffe38 0807540a
+c81049d8 0018ac4f fc121bff fffffe38 0803540a
+section sidewalk
+c8112078 00182c4f fc527fff fffffa38 0800000e
+c8113078 0018ac4f fc127fff fffff238 0803100a
+c411307d 0010acff fc127fff fffcf238 0803540b
+c81049d8 00182c4f fc522bff fffffe38 0aacaa0a
+c81049d8 00182c4f fc122bff fffffe38 088e000a
+c81049d8 00182c4f fcffabff fffcfe38 0807540a
+c81049d8 00182c4f fc527fff fffffa38 0800000a
+c81049d8 0018ac4f fc121bff fffffe38 088a000e
+c81049d8 0018ac4f fc121bff fffffe38 0803540a
+c4104a54 0010acff fc127fff ff14f23f 0803540b
+c8112078 0018ac4f fc127fff fffff238 0803540a
+c81049d8 00182c4f fc122bff fffffe38 0807540a
+c81049d8 00182c4f fc522bff fffffe38 088c000a
+c8112078 00182c4f fc527fff fffffa38 0800000a
+section roof
+c8112078 0018ac4f fc127fff fffff238 0803540a
+c81049d8 00182c4f fc522bff fffffe38 0aacaa0a
+c81049d8 00182c4f fc122bff fffffe38 0807540a
+c81049d8 00182c4f fcffabff fffcfe38 0807540a
+c81049d8 0018ac4f fc121bff fffffe38 0803540a
+section edge
+c7024004 0010ac4f fc127fff fffcce38 0803540b
+c411307d 0010acff fc127fff fffcf238 0803540b
+c81049d8 00182c4f fc522bff fffffe38 0aacaa0a
+c81049d8 00182c4f fcffabff fffcfe38 0807540a
+c8112078 0018ac4f fc127fff fffff238 0803540a
+c81049d8 00182c4f fc122bff fffffe38 0807540a
+c8112078 00182c4f fc527fff fffffa38 0800000e
+c8112078 00182c4f fc527fff fffffa38 0800000a
+section city_chase
+c8112078 0018ac4f fc127fff fffff238 0803540a
+c81049d8 00182c4f fc122bff fffffe38 0807540a
+c81049d8 00182c4f fcffabff fffcfe38 0807540a
+c411307d 0010acff fc127fff fffcf238 0803540b
+section city_2_b
+c7024004 0010ac4f fc127fff fffcce38 0803540b
+c81049d8 00182c4f fc522bff fffffe38 0aacaa0a
+c81049d8 00182c4f fcffabff fffcfe38 0807540a
+c411307d 0010acff fc127fff fffcf238 0803540b
+c8112078 0018ac4f fc127fff fffff238 0803540a
+c81049d8 00182c4f fc122bff fffffe38 0807540a
+c8112078 00182c4f fc527fff fffffa38 0800000e
+c8112078 00182c4f fc527fff fffffa38 0800000a
+c8104a50 00182c4f fc522bff fffffe38 0aacaa0a
+c8104a50 00182c4f fc122bff fffffe38 0807540a
+c4104a54 0010acff fc127fff ff14f23f 0803540b
+c4104a54 00102cff fc527fff ff16f43f 0805540b
+c8112230 0018ac4f fc127fff fffff238 0802440e
+c411307d 0010acff fc127fff fffcf238 088a000b
+c8112230 0018ac4f fc127fff fffff238 0802440a
+section city_boss
+c7024004 0010ac4f fc127fff fffcce38 0803540b
+c8112078 0018ac4f fc127fff fffff238 0802440e
+c411307d 0010acff fc127fff fffcf238 0803540b
+c8112078 0018ac4f fc127fff fffff238 0803540a
+c81049d8 00182c4f fc522bff fffffe38 0aacaa0a
+c81049d8 00182c4f fc122bff fffffe38 0807540a
+c4104a54 00102cff fc527fff ff16f43f 0805540b
+c8112230 0018ac4f fc127fff fffff238 0802440e
+c8104a50 00182c4f fc522bff fffffe38 0aacaa0a
+c8104a50 00182c4f fc122bff fffffe38 0807540a
+section haunted_3_1
+c8112078 0018ac4f fc127fff fffff238 0802440e
+c8112078 0018ac4f fc127fff fffff238 0803540a
+c411307d 0010acff fc127fff fffcf238 0803540b
+c81049d8 00182c4f fc522bff fffffe38 0aacaa0a
+c81049d8 00182c4f fc122bff fffffe38 088e000a
+c81049d8 00182c4f fcffabff fffcfe38 0807540a
+c81049d8 00182c4f fc122bff fffffe38 0807540a
+00552230 0008ac4f fcffffff fffdfcfe 0800000a
+c81049d8 0018ac4f fc121bff fffffe38 0803540a
+c8112230 0018ac4f fc127fff fffff238 0802440e
+c8104a50 00182c4f fc522bff fffffe38 0aacaa0a
+c8104a50 00182c4f fc122bff fffffe38 088e000a
+c8104a50 00182c4f fc122bff fffffe38 0807540a
+c4104a54 0010acff fc127fff ff14f23f 0803540b
+c4104a54 00102cff fc527fff ff16f43f 0805540b
+c8113078 0018ac4f fc127fff fffff238 0803100a
+section haunted_3_2
+c8113078 0018ac4f fc127fff fffff238 0802440e
+c8113078 0018ac4f fc127fff fffff238 0803100a
+c8112078 0018ac4f fc127fff fffff238 0802440e
+c81049d8 00182c4f fc522bff fffffe38 0aacaa0a
+c81049d8 00182c4f fc122bff fffffe38 0807540a
+c8112078 0018ac4f fc127fff fffff238 0803540a
+c81049d8 00182c4f fcffabff fffcfe38 0807540a
+c4104a54 0010acff fc127fff ff14f23f 0803540b
+c81049d8 0018ac4f fc121bff fffffe38 0803540a
+c411307d 0010acff fc127fff fffcf238 0803540b
+00552230 0008ac4f fcffffff fffdfcfe 0800000a
+section haunted_3_3
+00552078 0008ac4f fc127e24 fffff3f9 088a000e
+00552078 0008ac4f fc127e24 fffff3f9 0803540e
+00552078 0008ac4f fc127e24 fffff3f9 0803100e
+00553078 0008ac4f fc127e24 fffff3f9 088a000e
+00553078 0008ac4f fc127e24 fffff3f9 088a000a
+00552078 0008ac4f fc127e24 fffff3f9 0802440e
+00553078 0008ac4f fc127e24 fffff3f9 0803100e
+00552078 0008ac4f fc527ea4 fffffbfd 0800000e
+00553078 0008ac4f fc127e24 fffff3f9 0803100a
+0055307d 0000acff fcffffff fffcf279 0803540b
+00553078 0008ac4f fc127e24 fffff3f9 0803540e
+0c1849d8 00182c4f fc522bff ff13fe3f 0aacaa0a
+0c1849d8 00182c4f fcffa9ff ff14fe3f 0807540a
+00552078 0008ac4f fc527ea4 fffffbfd 0800000a
+00552078 0008ac4f fc127e24 fffff3f9 0803540a
+00553078 0008ac4f fc127e24 fffff3f9 0803540a
+0c1849d8 00182c4f fc1229ff ff17fe3f 0807540a
+00552230 0008ac4f fcffffff fffdfcfe 0800000a
+section haunted_3_4
+c8112078 0018ac4f fc127fff fffff238 0802440e
+c8113078 0018ac4f fc127fff fffff238 0803100a
+c8113078 0018ac4f fc127fff fffff238 0802440e
+c81049d8 00182c4f fc122bff fffffe38 0807540a
+c8112078 0018ac4f fc127fff fffff238 0803540a
+00552230 0008ac4f fcffffff fffdfcfe 0800000a
+00553078 0008ac4f fc127e24 fffff3f9 0803100a
+c81049d8 00182c4f fc522bff fffffe38 0805540a
+c8112230 0018ac4f fc127fff fffff238 0802440e
+c8112230 0018ac4f fc127fff fffff238 088a000a
+c8104a50 00182c4f fc122bff fffffe38 0807540a
+c8104a50 00182c4f fc522bff fffffe38 0805540a
+c8104a50 00182c4f fc522bff fffffe38 0aacaa0a
+c411307d 0010acff fc127fff fffcf238 0803540b
+0c184a50 00182c4f fc1229ff ff17fe3f 0807540a
+c4104a54 00102cff fc527fff ff16f43f 0805540b
+00552230 0008ac4f fc127e24 fffff3f9 088a000e
+c4104a54 0010acff fc127fff ff14f23f 0803540b
+c8112078 00182c4f fc527fff fffffa38 0800000e
+c8112078 00182c4f fc527fff fffffa38 0800000a
+section haunted_3_b
+c7024004 0010ac4f fc127fff fffcce38 0803540b
+c8113078 0018ac4f fc127fff fffff238 0803100a
+c81049d8 00182c4f fc522bff fffffe38 0aacaa0a
+c81049d8 00182c4f fc122bff fffffe38 0807540a
+c81049d8 00182c4f fc522bff fffffe38 088c000a
+c81049d8 00182c4f fcffabff fffcfe38 0807540a
+c411307d 0010acff fc127fff fffcf238 0803540b
+c81049d8 00182c4f fc522bff fffffe38 0805540a
+c8112078 0018ac4f fc127fff fffff238 0803540a
+c8104a50 00182c4f fc522bff fffffe38 0aacaa0a
+c8104a50 00182c4f fc122bff fffffe38 0807540a
+c8104a50 00182c4f fc522bff fffffe38 088c000a
+c8104a50 00182c4f fc522bff fffffe38 0805540a
+c4104a54 0010acff fc127fff ff14f23f 0803540b
+c8112078 00182c4f fc527fff fffffa38 0800000e
+c8112078 00182c4f fc527fff fffffa38 0800000a
+c8112230 0018ac4f fc127fff fffff238 0802440e
+section haunted_boss
+c81049d8 00182c4f fc122bff fffffe38 0807540a
+c8112078 0018ac4f fc127fff fffff238 0803540a
+c81049d8 00182c4f fc522bff fffffe38 0aacaa0a
+00504244 0010ac4f fcffffff ff14f23f 0803542b
+section inca_4_1
+c8112078 0018ac4f fc127fff fffff238 0802440e
+c81049d8 00182c4f fc522bff fffffe38 0aacaa0a
+c81049d8 00182c4f fc122bff fffffe38 0807540a
+c81049d8 00182c4f fcffabff fffcfe38 0807540a
+c81049d8 0018ac4f fc121bff fffffe38 0803540a
+c8112078 0018ac4f fc127fff fffff238 0803540a
+c81049d8 00182c4f fc522bff fffffe38 0805540a
+c411307d 0010acff fc127fff fffcf238 0803540b
+c411307d 0010acff fc127fff fffcf238 088a000b
+section inca_4_2
+c8112078 0018ac4f fc127fff fffff238 0802440e
+c8113078 0018ac4f fc127fff fffff238 0802440e
+c411307d 0010acff fc127fff fffcf238 0803540b
+c8112078 0018ac4f fc127fff fffff238 0803540a
+c81049d8 00182c4f fc522bff fffffe38 0aacaa0a
+c81049d8 00182c4f fc122bff fffffe38 0807540a
+c81049d8 00182c4f fcffabff fffcfe38 0807540a
+c81049d8 00182c4f fc522bff fffffe38 0805540a
+c8112230 0018ac4f fc127fff fffff238 0802440e
+c8104a50 00182c4f fc522bff fffffe38 0aacaa0a
+c8104a50 00182c4f fc122bff fffffe38 0807540a
+c8104a50 00182c4f fc522bff fffffe38 0805540a
+c8112078 00182c4f fc527fff fffffa38 0800000e
+c8112078 00182c4f fc527fff fffffa38 0800000a
+c4104a54 0010acff fc127fff ff14f23f 0803540b
+c8104a50 0018ac4f fc121bff fffffe38 088a000e
+c8104a50 0018ac4f fc121bff fffffe38 088a000a
+c4104a54 00102cff fc527fff ff16f43f 0805540b
+c8112230 0018ac4f fc127fff fffff238 088a000a
+c8104a50 0018ac4f fc121bff fffffe38 0803100e
+c8104a50 0018ac4f fc121bff fffffe38 0803100a
+c8113078 0018ac4f fc127fff fffff238 0803100a
+section inca_4_3
+c7024004 0010ac4f fc127fff fffcce38 0803540b
+c8112078 0018ac4f fc127fff fffff238 0802440e
+c411307d 0010acff fc127fff fffcf238 0803540b
+c81049d8 00182c4f fc522bff fffffe38 0aacaa0a
+c81049d8 00182c4f fcffabff fffcfe38 0807540a
+c8112078 0018ac4f fc127fff fffff238 0803540a
+c81049d8 00182c4f fc122bff fffffe38 0807540a
+c81049d8 00182c4f fc522bff fffffe38 0805540a
+c8112078 00182c4f fc527fff fffffa38 0800000e
+c8112078 00182c4f fc527fff fffffa38 0800000a
+c411307d 0010acff fc127fff fffcf238 088a000b
+section inca_4_4
+c8112078 0018ac4f fc127fff fffff238 0802440e
+c81049d8 00182c4f fcffabff fffcfe38 0807540a
+c81049d8 00182c4f fc122bff fffffe38 0807540a
+c8112078 0018ac4f fc127fff fffff238 0803540a
+c4104a54 00102cff fc527fff ff16f43f 0805540b
+section inca_4_b
+c7024004 0010ac4f fc127fff fffcce38 0803540b
+c8113078 0018ac4f fc127fff fffff238 0802440e
+c8112078 0018ac4f fc127fff fffff238 0803540a
+c411307d 0010acff fc127fff fffcf238 0803540b
+c81049d8 00182c4f fc522bff fffffe38 0aacaa0a
+c81049d8 00182c4f fc122bff fffffe38 0807540a
+c81049d8 00182c4f fcffabff fffcfe38 0807540a
+c8112078 00182c4f fc527fff fffffa38 0800000e
+c8112078 00182c4f fc527fff fffffa38 0800000a
+section inca_boss
+00552078 0008ac4f fc127e24 fffff3f9 088a000e
+00553078 0008ac4f fc127e24 fffff3f9 0803540e
+00553078 0008ac4f fc127e24 fffff3f9 088a000e
+00553078 0008ac4f fc127e24 fffff3f9 0802440e
+00552078 0008ac4f fc527ea4 fffffbfd 0800000e
+00552078 0008ac4f fc127e24 fffff3f9 0803540e
+00552078 0008ac4f fc527ea4 fffffbfd 0800000a
+00552078 0008ac4f fc127e24 fffff3f9 0803100e
+0c1849d8 00182c4f fc1229ff ff17fe3f 0807540a
+0c1849d8 00182c4f fc1229ff ff17fe3f 088e000a
+00552078 0008ac4f fc127e24 fffff3f9 0803540a
+00553078 0008ac4f fc127e24 fffff3f9 0803540a
+section endmap
+c8112078 0018ac4f fc127fff fffff238 0802440e
+c8113078 0018ac4f fc127fff fffff238 0802440e
+c8112078 0018ac4f fc127fff fffff238 0803540a
+c81049d8 00182c4f fc522bff fffffe38 0aacaa0a
+c81049d8 00182c4f fc522bff fffffe38 0805540a
+00552078 0008ac4f fc127e24 fffff3f9 0803540e
+00552078 0008ac4f fc127e24 fffff3f9 088a000e
+00552078 0008ac4f fc127e24 fffff3f9 0803100e
+00552078 0008ac4f fc527ea4 fffffbfd 0800000e
+00553078 0008ac4f fc127e24 fffff3f9 0803100e
+00552078 0008ac4f fc127e24 fffff3f9 0802440e
+00553078 0008ac4f fc127e24 fffff3f9 0803540e
+c81049d8 00182c4f fc122bff fffffe38 0807540a
+00552078 0008ac4f fc527ea4 fffffbfd 0800000a
+00553078 0008ac4f fc127e24 fffff3f9 0803540a
+0c1849d8 00182c4f fc1229ff ff17fe3f 0807540a
+00552078 00082c4f fc527ea4 fffffbfd 0800000e
+00552078 0008ac4f fc127e24 fffff3f9 0803540a
+c8113078 0018ac4f fcffffff fffcf238 0803540e
+section credits
+00552230 0008ac4f fc127e24 fffff3f9 088a000e
+00552230 0008ac4f fc127e24 fffff3f9 0803540e
+00552230 0008ac4f fc527ea4 fffffbfd 0800000a
+00553078 0008ac4f fc127e24 fffff3f9 0803540a
+00553078 0008ac4f fc127e24 fffff3f9 0803540e
+00552230 0008ac4f fc527ea4 fffffbfd 0800000e
+0c184a54 00102cff fc527fff ff16f43f 0805540b
+00552230 0008ac4f fc127e24 fffff3f9 0803540a
+00504a50 0008ac4f fc121a24 ff37ffff 0803540e
+00504a50 0008ac4f fc527ea4 fffffbfd 0800000a
+00504a50 0008ac4f fc121a24 ff37ffff 0803540a
+section gameover
+c8112078 00182c4f fc527fff fffffa38 0800000e
+c81049d8 00182c4f fc522bff fffffe38 0aacaa0a
+c81049d8 00182c4f fc522bff fffffe38 0805540a
+00552078 0008ac4f fc127e24 fffff3f9 088a000e
+00552078 0008ac4f fc127e24 fffff3f9 0803540e
+00552078 0008ac4f fc527ea4 fffffbfd 0800000e
+00553078 0008ac4f fc127e24 fffff3f9 088a000e
+00553078 0008ac4f fc127e24 fffff3f9 088a000a
+00552078 0008ac4f fc127e24 fffff3f9 0802440e
+00553078 0008ac4f fc127e24 fffff3f9 0803540e
+00552078 0008ac4f fc127e24 fffff3f9 0803540a
+0c1849d8 00182c4f fc522bff ff13fe3f 0aacaa0a
+0c1849d8 00182c4f fcffa9ff ff14fe3f 0807540a
+0c1849d8 00182c4f fcffa9ff ff14fe3f 088e000a
+0c1849d8 00182c4f fc1229ff ff17fe3f 0807540a
+00552078 0008ac4f fc527ea4 fffffbfd 0800000a
+00553078 0008ac4f fc127e24 fffff3f9 0803540a
