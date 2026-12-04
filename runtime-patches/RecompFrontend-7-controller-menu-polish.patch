@@ -1,0 +1,504 @@
+--- a/recompui/include/recompui/recompui.h
++++ b/recompui/include/recompui/recompui.h
+@@ -41,6 +41,10 @@
+ 
+     // Use this to update the launcher each frame.
+     void register_launcher_update_callback(std::function<void(LauncherMenu *menu)> callback);
++    // Optional observer after a complete native UI frame, including settings/game overlays.
++    void register_ui_update_callback(std::function<void()> callback);
++    // Active profile bindings, formatted for the bundled promptfont face.
++    std::string get_menu_action_hint(MenuAction action);
+     void register_game_launch_callback(std::function<void(const std::u8string&, const std::string&)> callback);
+     void set_external_session_active(bool active);
+ 
+--- a/recompui/src/base/ui_state.cpp
++++ b/recompui/src/base/ui_state.cpp
+@@ -83,6 +83,27 @@
+         recompui::ButtonStyle::Danger, recompui::ButtonStyle::Tertiary, true);
+ }
+ 
++static std::function<void()> ui_update_callback;
++void recompui::register_ui_update_callback(std::function<void()> callback) {
++    ui_update_callback = std::move(callback);
++}
++std::string recompui::get_menu_action_hint(MenuAction action) {
++    const auto device = get_cont_active() ? recompinput::InputDevice::Controller : recompinput::InputDevice::Keyboard;
++    const int profile = recompinput::profiles::get_input_profile_for_player(0,device);
++    if (profile < 0) return {};
++    const auto input = menu_action_mapping::game_input_from_menu_action(action);
++    if (input == recompinput::GameInput::COUNT) return {};
++    std::string hint;
++    for (size_t i=0;i<recompinput::num_bindings_per_input;++i) {
++        const auto field = recompinput::profiles::get_input_binding(profile,input,i);
++        if (field.is_empty() || (field.input_type == recompinput::InputType::Keyboard &&
++            menu_action_mapping::is_sdl_input_fake_mapped(field.input_id))) continue;
++        if (!hint.empty()) hint += " / ";
++        hint += field.to_string();
++    }
++    return hint;
++}
++
+ static std::string primary_font = "";
+ static std::string primary_font_family = "";
+ void recompui::register_primary_font(const std::string& font_filename, const std::string& font_family) {
+@@ -379,8 +400,11 @@
+                 if (focused_el == nullptr || focused_el->is_focusable() != recompui::Element::CanFocus::Yes) {
+                     auto recompui_doc = top_context.get_root_element();
+                     auto last_hovered = recompui_doc->get_last_focusable_hovered_element();
++                    auto last_focused = top_context.get_last_focused_element();
+                     if (last_hovered && last_hovered->is_focusable() == recompui::Element::CanFocus::Yes) {
+                         last_hovered->focus();
++                    } else if (last_focused && last_focused->is_focusable() == recompui::Element::CanFocus::Yes) {
++                        last_focused->focus();
+                     } else {
+                         Rml::Element* element = find_autofocus_element(current_document);
+                         if (element != nullptr) {
+@@ -424,10 +448,12 @@
+         document->Show();
+ 
+         if (!mouse_is_active) {
+-            recompui::Element* default_element = context.get_autofocus_element();
+-            if (default_element != nullptr) {
+-                default_element->focus();
+-            }
++            // Settings hides the launcher document. Restore its previous choice
++            // on return; confirmation dialogs always retain their safe autofocus.
++            recompui::Element* default_element = context == recompui::get_launcher_context_id() ? context.get_last_focused_element() : nullptr;
++            if (!default_element || default_element->is_focusable() != recompui::Element::CanFocus::Yes)
++                default_element = context.get_autofocus_element();
++            if (default_element != nullptr) default_element->focus();
+         }
+     }
+ 
+@@ -910,6 +936,7 @@
+         ui_state->context->Render();
+         ui_state->render_interface.end(command_list, swap_chain_framebuffer);
+     }
++    if (ui_update_callback) ui_update_callback();
+ }
+ 
+ void deinit_hook() {
+--- a/recompui/src/config/ui_config.cpp
++++ b/recompui/src/config/ui_config.cpp
+@@ -159,11 +159,18 @@
+             }
+         }
+         config_modal->set_selected_tab(0);
++        config_modal->set_menu_action_callback(MenuAction::Back, [](){ config::close(); }, "Back");
++        config_modal->set_menu_action_callback(MenuAction::Accept, [](){}, "Select");
++        config_modal->set_menu_action_callback(MenuAction::Apply, [](){
++            for (auto& [id,config] : configs) if (config.requires_confirmation && config.is_dirty()) config.save_config();
++        }, "Apply");
+         auto header_right = config_modal->get_header()->get_right();
+ #ifndef __EMSCRIPTEN__
+         // On a page, ending the program leaves it dead: a reload or closing the tab is the way out there.
+         leave_button = config_modal->modal_root_context.create_element<Button>(header_right, "Exit Application", ButtonStyle::Secondary, ButtonSize::Medium);
++        leave_button->set_navigation_name("settings-leave");
+         leave_button->set_flex_shrink(0);
++        config_modal->set_tab_header_target(leave_button);
+         leave_button->add_pressed_callback([]() {
+             if (ultramodern::is_game_started()) {
+                 recompui::open_return_to_launcher_prompt();
+@@ -204,6 +211,10 @@
+         ContextId previous = try_close_current_context();
+         config_modal->modal_root_context.open();
+         leave_button->set_text(ultramodern::is_game_started() ? "Return to Launcher" : "Exit Application");
++        if (auto* tab = config_modal->get_active_tab()) {
++            tab->set_nav_manual(NavDirection::Up,leave_button->get_id());
++            leave_button->set_nav_manual(NavDirection::Down,tab->get_id());
++        }
+         config_modal->modal_root_context.close();
+         if (previous != ContextId::null()) previous.open();
+ #endif
+--- a/recompui/src/elements/ui_modal.cpp
++++ b/recompui/src/elements/ui_modal.cpp
+@@ -1,3 +1,5 @@
++// Shoulder navigation resumes its requested tab after Apply/Discard. A header
++// target makes the session action reachable with Up from every settings tab.
+ #include "ui_modal.h"
+ #include "ui_element.h"
+ #include "ui_document.h"
+@@ -334,6 +336,11 @@
+ void TabbedModal::process_event(const Event &e) {
+     switch (e.type) {
+         case EventType::Update: {
++            if (pending_tab_index >= 0 && !recompui::is_prompt_open()) {
++                const int target = pending_tab_index; pending_tab_index = -1;
++                set_selected_tab(target);
++                if (current_tab_index == target) tabs->focus_on_active_tab();
++            }
+             if (previous_tab_index != current_tab_index) {
+                 body->clear_children();
+                 if (current_tab_index >= 0 && current_tab_index < tab_contexts.size()) {
+@@ -365,6 +372,7 @@
+     set_selected_tab(next_index);
+     // Only focus if the tab changed to the intended tab, otherwise the tab change was cancelled.
+     if (current_tab_index == next_index) {
++        if (tab_header_target) tabs->get_active_tab_element()->set_nav_manual(NavDirection::Up,tab_header_target->get_id());
+         tabs->focus_on_active_tab();
+     }
+ }
+@@ -375,11 +383,21 @@
+             tab_contexts[current_tab_index].on_close(TabCloseContext::TabChange);
+             current_tab_index = tab_index;
+         } else if (tabs != nullptr) {
++            pending_tab_index = tab_index;
+             // Revert tab change
+             tabs->set_active_tab(current_tab_index, false);
+         }
+     } else {
+         current_tab_index = tab_index;
++    }
++    if (tab_header_target && current_tab_index == tab_index) set_tab_header_target(tab_header_target);
++}
++
++void TabbedModal::set_tab_header_target(Element* target) {
++    tab_header_target = target;
++    if (target && tabs && tabs->get_active_tab_element()) {
++        tabs->get_active_tab_element()->set_nav_manual(NavDirection::Up,target->get_id());
++        target->set_nav_manual(NavDirection::Down,tabs->get_active_tab_element()->get_id());
+     }
+ }
+ 
+--- a/recompui/src/elements/ui_modal.h
++++ b/recompui/src/elements/ui_modal.h
+@@ -102,6 +102,8 @@
+         TabSet *tabs = nullptr;
+         int previous_tab_index = -1;
+         int current_tab_index = -1;
++        int pending_tab_index = -1;
++        Element* tab_header_target = nullptr;
+         virtual void process_event(const Event &e) override;
+         std::string_view get_type_name() override { return "TabbedModal"; }
+         void on_tab_change(int tab_index);
+@@ -120,6 +122,8 @@
+             tab_callbacks::can_close_t can_close = nullptr,
+             tab_callbacks::on_close_t on_close = nullptr
+         );
++        const std::string& get_active_tab_id() const { static const std::string empty; return current_tab_index >= 0 && current_tab_index < static_cast<int>(tab_contexts.size()) ? tab_contexts[current_tab_index].id : empty; }
++        void set_tab_header_target(Element* target);
+         void set_selected_tab(int tab_index);
+         void set_selected_tab(const std::string &id);
+         Element *get_active_tab() { return tabs != nullptr ? static_cast<Tab*>(tabs->get_active_tab_element()) : nullptr; }
+--- a/recompui/src/elements/ui_pseudo_border.cpp
++++ b/recompui/src/elements/ui_pseudo_border.cpp
+@@ -1,4 +1,6 @@
++// A steady outline identifies keyboard/controller focus independently of hover.
+ #include "ui_pseudo_border.h"
++#include "recompui/recompui.h"
+ #include "ui_utils.h"
+ 
+ namespace recompui {
+@@ -21,17 +23,15 @@
+     }
+ 
+     FocusBorder::FocusBorder(ResourceId rid, Element *parent, bool extra_dist) : PseudoBorder(rid, parent, false, theme::border::width * 2.0f, theme::border::width * 2.0f * (extra_dist ? 2.0f : 1.0f)) {
+-        set_border_color(theme::color::PrimaryL, 0);
++        set_border_color(theme::color::Primary, 0);
++        queue_update();
+     }
+ 
+     void FocusBorder::process_event(const Event &e) {
+         switch (e.type) {
+         case EventType::Update: {
+-            if (get_parent()->is_style_enabled(focus_state)) {
+-                set_border_color(recompui::get_pulse_color(750));
+-            } else {
+-                set_border_color(theme::color::PrimaryL, 0);
+-            }
++            const bool focused = get_parent()->is_style_enabled(focus_state) && !get_cursor_visible();
++            set_border_color(theme::color::Primary, focused ? 255 : 0);
+             
+             queue_update();
+             break;
+--- a/recompui/src/elements/ui_slider.cpp
++++ b/recompui/src/elements/ui_slider.cpp
+@@ -1,3 +1,6 @@
++// Directional steps remain bounded; a continuous slider still has a usable
++// keyboard/controller increment. Its larger thumb and outline mark focus clearly.
++#include "ui_pseudo_border.h"
+ #include "overloaded.h"
+ #include "ui_slider.h"
+ #include "ui_utils.h"
+@@ -77,6 +80,7 @@
+         case EventType::Focus:
+             {
+                 bool active = std::get<EventFocus>(e.variant).active;
++                set_style_enabled(focus_state, active);
+                 circle_element->set_style_enabled(focus_state, active);
+                 if (active) {
+                     queue_update();
+@@ -89,7 +93,7 @@
+         case EventType::Update:
+             if (is_enabled()) {
+                 if (circle_element->is_style_enabled(focus_state)) {
+-                    circle_element->set_background_color(recompui::get_pulse_color(750));
++                    circle_element->set_background_color(theme::color::Primary);
+                     queue_update();
+                 }
+                 else {
+@@ -138,6 +142,7 @@
+ 
+         set_cursor(Cursor::Pointer);
+         set_display(Display::Flex);
++        set_position(Position::Relative);
+         set_flex_direction(FlexDirection::Row);
+         set_text_align(TextAlign::Left);
+         set_min_width(120.0f);
+@@ -148,6 +153,7 @@
+ 
+         ContextId context = get_current_context();
+ 
++        context.create_element<FocusBorder>(this);
+         value_label = context.create_element<Label>(this, "0", LabelStyle::Small);
+         value_label->set_margin_right(20.0f);
+         value_label->set_min_width(60.0f);
+@@ -169,11 +175,11 @@
+             
+             circle_element = context.create_element<Clickable>(bar_element, true);
+             circle_element->set_position(Position::Relative);
+-            circle_element->set_width(16.0f);
+-            circle_element->set_height(16.0f);
+-            circle_element->set_margin_top(-7.0f);
+-            circle_element->set_margin_right(-8.0f);
+-            circle_element->set_margin_left(-8.0f);
++            circle_element->set_width(24.0f);
++            circle_element->set_height(24.0f);
++            circle_element->set_margin_top(-11.0f);
++            circle_element->set_margin_right(-12.0f);
++            circle_element->set_margin_left(-12.0f);
+             circle_element->set_background_color(theme::color::TextDim);
+             circle_element->set_border_radius(theme::border::radius_sm);
+             circle_element->add_pressed_callback([this](float, float){ focus(); });
+@@ -236,13 +242,8 @@
+     }
+ 
+     void Slider::do_step(bool increment) {
+-        double new_value = value;
+-        if (increment) {
+-            new_value += step_value;
+-        }
+-        else {
+-            new_value -= step_value;
+-        }
++        const double step = step_value > 0 ? step_value : std::max((max_value-min_value)/100.0, std::pow(10.0,-precision));
++        double new_value = value + (increment ? step : -step);
+         new_value = std::clamp(new_value, min_value, max_value);
+         if (new_value != value) {
+             set_value_internal(new_value, false, true);
+--- a/recompui/src/config/ui_config_option.cpp
++++ b/recompui/src/config/ui_config_option.cpp
+@@ -1,3 +1,4 @@
++// Stable control IDs also give manual navigation and UI regressions a semantic target.
+ #include "ui_config_option.h"
+ 
+ namespace recompui {
+@@ -19,6 +20,7 @@
+     set_option_value(set_option_value),
+     on_hover(on_hover)
+ {
++    set_navigation_name("option-"+this->option_id);
+     set_display(Display::Flex);
+     set_position(Position::Relative);
+     set_flex_direction(FlexDirection::Column);
+@@ -199,6 +201,7 @@
+     auto &num_opt = config->get_option_config<recomp::config::ConfigOptionNumber>(option_index);
+ 
+     slider = context.create_element<Slider>(this, num_opt.percent ? SliderType::Percent : SliderType::Double);
++    slider->set_navigation_name("option-"+this->option_id+"-value");
+     slider->set_width(100.0f, Unit::Percent);
+     slider->set_max_width(512.0f, Unit::Dp);
+ 
+--- a/recompui/src/composites/ui_prompt.cpp
++++ b/recompui/src/composites/ui_prompt.cpp
+@@ -16,6 +16,8 @@
+     recompui::Element* prompt_controls;
+     recompui::Button* confirm_button;
+     recompui::Button* cancel_button;
++    recompui::Label* input_hint;
++    std::string previous_hint;
+     std::function<void()> confirm_action;
+     std::function<void()> cancel_action;
+     std::mutex mutex;
+@@ -49,6 +51,14 @@
+ namespace recompui {
+ class PromptRoot final : public Element {
+     void process_event(const Event& event) override {
++        if (event.type == EventType::Update) {
++            if (prompt_state.input_hint) {
++                std::string hint = get_menu_action_hint(MenuAction::Accept)+"  Select    "+
++                    get_menu_action_hint(get_cont_active()?MenuAction::Back:MenuAction::Toggle)+"  Back";
++                if (hint != prompt_state.previous_hint) { prompt_state.input_hint->set_text(hint); prompt_state.previous_hint=hint; }
++            }
++            queue_update();return;
++        }
+         if (event.type != EventType::MenuAction) return;
+         const auto action = std::get<EventMenuAction>(event.variant).action;
+         // B/View or Escape dismiss choices just like the visible Cancel button.
+@@ -57,7 +67,7 @@
+             prompt_state.cancel_button->get_display() != Display::None) run_cancel_callback();
+     }
+ public:
+-    PromptRoot(ResourceId id, Element* parent) : Element(id, parent, Events(EventType::MenuAction)) {}
++    PromptRoot(ResourceId id, Element* parent) : Element(id, parent, Events(EventType::MenuAction)) { queue_update(); }
+ };
+ }
+ 
+@@ -127,12 +137,20 @@
+     prompt_state.prompt_controls->set_border_top_color(theme::color::BorderSoft);
+ 
+     prompt_state.confirm_button = context.create_element<Button>(prompt_state.prompt_controls, "", ButtonStyle::Success);
++    prompt_state.confirm_button->set_navigation_name("prompt-confirm");
+     prompt_state.confirm_button->set_min_width(185.0f, Unit::Dp);
+     prompt_state.confirm_button->add_pressed_callback(run_confirm_callback);
+ 
+     prompt_state.cancel_button = context.create_element<Button>(prompt_state.prompt_controls, "", ButtonStyle::Danger);
++    prompt_state.cancel_button->set_navigation_name("prompt-cancel");
+     prompt_state.cancel_button->set_min_width(185.0f, Unit::Dp);
+     prompt_state.cancel_button->add_pressed_callback(run_cancel_callback);
++    prompt_state.input_hint = context.create_element<Label>(prompt_content,"",LabelStyle::Small);
++    prompt_state.input_hint->set_font_family("promptfont");
++    prompt_state.input_hint->set_font_size(20);
++    prompt_state.input_hint->set_padding(16);
++    prompt_state.input_hint->set_color(theme::color::TextDim);
++    prompt_state.input_hint->set_navigation_name("prompt-input-hint");
+ 
+     context.close();
+ }
+@@ -179,6 +197,7 @@
+     prompt_state.prompt_header->set_text(header_text);
+     prompt_state.prompt_label->set_text(content_text);
+     prompt_state.prompt_controls->set_display(Display::Flex);
++    prompt_state.input_hint->set_display(Display::Block);
+     prompt_state.confirm_button->set_display(Display::Flex);
+     prompt_state.cancel_button->set_display(Display::Flex);
+     prompt_state.confirm_button->set_text(confirm_label_text);
+@@ -215,6 +234,7 @@
+     prompt_state.prompt_header->set_text(header_text);
+     prompt_state.prompt_label->set_text(content_text);
+     prompt_state.prompt_controls->set_display(Display::Flex);
++    prompt_state.input_hint->set_display(Display::Block);
+     prompt_state.confirm_button->set_display(Display::None);
+     prompt_state.cancel_button->set_display(Display::Flex);
+     prompt_state.cancel_button->set_text(okay_label_text);
+@@ -247,6 +267,7 @@
+     prompt_state.prompt_header->set_text(header_text);
+     prompt_state.prompt_label->set_text(content_text);
+     prompt_state.prompt_controls->set_display(Display::None);
++    prompt_state.input_hint->set_display(Display::None);
+     prompt_state.confirm_button->set_display(Display::None);
+     prompt_state.cancel_button->set_display(Display::None);
+     prompt_state.confirm_action = {};
+--- a/recompui/src/elements/ui_tab_set.cpp
++++ b/recompui/src/elements/ui_tab_set.cpp
+@@ -1,4 +1,6 @@
++// Stable focus outlines keep selected tabs distinct from the active navigation target.
+ #include "ui_tab_set.h"
++#include "ui_pseudo_border.h"
+ #include "ui_utils.h"
+ 
+ namespace recompui {
+@@ -33,6 +35,7 @@
+ 
+     ContextId context = get_current_context();
+     label = context.create_element<Label>(this, std::string{text}, theme::Typography::Header3);
++    context.create_element<FocusBorder>(this);
+ 
+     indicator = context.create_element<Element>(this, 0, "div", false);
+     indicator->set_display(Display::Block);
+--- a/recompui/src/elements/ui_radio.cpp
++++ b/recompui/src/elements/ui_radio.cpp
+@@ -1,3 +1,6 @@
++// Keep focused choices distinct from selection; pad/keyboard directional focus
++// selects the choice immediately, like a native radio group. Mouse selection uses Click.
++#include "recompui/recompui.h"
+ #include "overloaded.h"
+ #include "ui_radio.h"
+ #include "ui_utils.h"
+@@ -33,6 +36,8 @@
+         add_style(&checked_style, { checked_state });
+         add_style(&pulsing_style, { focus_state });
+         add_style(&disabled_style, { disabled_state });
++        pulsing_style.set_background_color(theme::color::PrimaryA30);
++        pulsing_style.set_border_color(theme::color::Primary);
+     }
+ 
+     void RadioOption::set_pressed_callback(std::function<void(uint32_t)> callback) {
+@@ -83,7 +88,7 @@
+             break;
+         case EventType::Update:
+             if (is_style_enabled(focus_state)) {
+-                pulsing_style.set_color(recompui::get_pulse_color(750));
++                pulsing_style.set_color(theme::color::Primary);
+                 apply_styles();
+                 queue_update();
+             }
+@@ -176,10 +181,11 @@
+     void Radio::add_option(std::string_view name) {
+         RadioOption *option = get_current_context().create_element<RadioOption>(this, name, uint32_t(options.size()));
+         option->set_pressed_callback([this](uint32_t index){ options[index]->focus(); option_selected(index); });
+-        option->set_focus_callback([this](bool active) {
+-            if (focus_callback != nullptr) {
+-                focus_callback(active);
+-            }
++        option->set_focus_callback([this, selected=static_cast<uint32_t>(options.size())](bool active) {
++            if (focus_callback != nullptr) focus_callback(active);
++            // Selecting on directional focus must not re-enter focus(), which
++            // the mouse Click callback intentionally does before selection.
++            if (active && !recompui::get_cursor_visible()) option_selected(selected);
+         });
+         options.emplace_back(option);
+ 
+--- a/recompui/src/elements/ui_element.h
++++ b/recompui/src/elements/ui_element.h
+@@ -116,6 +116,8 @@
+     void clear_children();
+     bool remove_child(ResourceId child, bool remove_from_context = true);
+     bool remove_child(Element *child, bool remove_from_context = true) { return remove_child(child->get_resource_id(), remove_from_context); }
++    // Semantic names do not replace resource IDs used by navigation/API lookups.
++    void set_navigation_name(const std::string& name) { set_attribute("data-menu-name",name); }
+     void set_parent(Element *new_parent);
+     Element *get_parent() const { return parent; }
+     void add_style(Style *style, std::string_view style_name);
+--- a/recompui/src/core/ui_context.cpp
++++ b/recompui/src/core/ui_context.cpp
+@@ -829,6 +829,8 @@
+     }
+ 
+     for (const auto& resource : opened_context->resources) {
++        // Styles share this pool; focus lookup must only inspect actual elements.
++        if (!resource->is_element()) continue;
+         recompui::Element *element = static_cast<Element*>(resource.get());
+         if (element->id == focused->GetId()) {
+             return element;
+--- a/recompui/src/elements/ui_document.cpp
++++ b/recompui/src/elements/ui_document.cpp
+@@ -1,6 +1,8 @@
+ #include "elements/ui_document.h"
+ #include "recompui/recompui.h"
+ 
++// Explicit per-control targets take precedence over automatic spatial navigation.
++// Disabled/hidden targets fall back to the existing navigation tree.
+ // This define shows debug output for the navigation process.
+ // Utilize Element->debug_id to set readable names for your elements.
+ // #define RECOMPUI_NAV_DEBUG
+@@ -392,6 +394,19 @@
+                 return false;
+             }
+ 
++            Rml::PropertyId nav_property = Rml::PropertyId::NavUp;
++            if (key_identifier == Rml::Input::KI_DOWN) nav_property = Rml::PropertyId::NavDown;
++            else if (key_identifier == Rml::Input::KI_LEFT) nav_property = Rml::PropertyId::NavLeft;
++            else if (key_identifier == Rml::Input::KI_RIGHT) nav_property = Rml::PropertyId::NavRight;
++            const Rml::Property* navigation = nav_context.original_focused_element->base->GetProperty(nav_property);
++            if (navigation && navigation->unit == Rml::Unit::STRING) {
++                auto* target = nav_context.original_focused_element->base->GetOwnerDocument()->GetElementById(navigation->Get<Rml::String>());
++                if (target && target->IsVisible() && !target->HasAttribute("disabled") &&
++                    target->GetComputedValues().tab_index() != Rml::Style::TabIndex::None && target->Focus()) {
++                    event.StopPropagation();report_focused_element();return true;
++                }
++            }
++
+             #ifdef RECOMPUI_NAV_DEBUG
+             std::cout << "\nNAV START\n";
+             #endif

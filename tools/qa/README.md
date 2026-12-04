@@ -60,3 +60,15 @@ are applied only at the existing engine frame hook. Wait/find buttons pulse for 
 Plans require an explicit end. Malformed plans, failed conditions and wall-time deadlines return nonzero. The
 boot range waits for at least 64 valid retraces before sending Start, avoiding the game's held-Start Pak manager.
 The state addresses and save format are documented in `docs/architecture.md` and the runtime's pak implementation.
+
+## Controller menu flow
+
+`run_controller_menu_check.py FOLDER [--launcher WRAPPER]` drives the actual Windows UI with an SDL virtual pad,
+including a separately attached pad in its embedded worker. The folder must contain `portable.txt`, a `qa-only.txt`
+marker containing `GQ_CONTROLLER_MENU_TEST`, the complete Windows build, an already-imported supported local ROM,
+and Original aspect/resolution in its disposable graphics configuration. The runner restores config JSON and checks
+that the pak is unchanged. It never imports/copies ROMs or player saves. Reports live beside the test folder.
+
+The opt-in test covers title/main focus, B Back, LB/RB tabs, sliders, directional radio selection, Start Apply,
+Apply/Discard continuation, pointer/keyboard/controller handover, safe Quit confirmation, game launch, View settings,
+Return cancellation, explicit Return and restoration of the retained launcher. Physical hardware still needs testing.

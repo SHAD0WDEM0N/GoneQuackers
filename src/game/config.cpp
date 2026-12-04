@@ -7,6 +7,7 @@
 // nothing the player presses turns it (docs/architecture.md, Input), so there is no camera for the mouse or a gyro to
 // turn, and Mouse Sensitivity above 0 would only hold the cursor in the window.
 // Sound adds a separate launcher-theme volume; zero mutes it without muting UI effects.
+// Menu defaults use B for Back and Start for Apply; only old stock bindings migrate.
 
 #include <filesystem>
 
@@ -14,6 +15,7 @@
 #include "recompui/config.h"
 #include "util/file.h"
 #include "ddgq.h"
+#include "menu_bindings.h"
 #include "ultramodern/config.hpp"
 
 namespace {
@@ -36,6 +38,10 @@ bool dq::launcher_sounds_enabled() {
 static void set_default_bindings() {
     using recompinput::GameInput;
     using recompinput::InputField;
+    recompinput::set_default_mapping_for_controller(GameInput::BACK_MENU,
+        { InputField::controller_digital(SDL_CONTROLLER_BUTTON_B) });
+    recompinput::set_default_mapping_for_controller(GameInput::APPLY_MENU,
+        { InputField::controller_digital(SDL_CONTROLLER_BUTTON_START) });
     recompinput::set_default_mapping_for_keyboard(GameInput::X_AXIS_NEG,
         { InputField::keyboard(SDL_SCANCODE_A), InputField::keyboard(SDL_SCANCODE_LEFT) });
     recompinput::set_default_mapping_for_keyboard(GameInput::X_AXIS_POS,
@@ -92,6 +98,7 @@ void dq::init_config() {
 #endif
     recompui::config::create_mods_tab();
     recompui::config::finalize();
+    dq::upgrade_stock_menu_bindings();
 #ifndef __EMSCRIPTEN__
     if (std::get<bool>(recompui::config::get_general_config().get_option_value(fullscreen_option))) {
         auto& graphics = recompui::config::get_graphics_config();

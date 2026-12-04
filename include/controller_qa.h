@@ -1,7 +1,9 @@
 #pragma once
 // An opt-in regression through SDL's virtual gamepad and the real frontend
-// event/profile path. No ROM, save or desktop input is involved.
+// event/profile path. It also verifies stock menu migration preserves custom
+// bindings and gameplay controls. No ROM, save or desktop input is involved.
 #include "recompinput/recompinput.h"
+#include "menu_bindings.h"
 #include "recompinput/input_events.h"
 #include "recompinput/profiles.h"
 #include "recompui/recompui.h"
@@ -38,6 +40,27 @@ inline int check_controller(void (*create_test_window)()) {
     auto read=[](uint16_t& buttons,float& x,float& y){recompinput::profiles::get_n64_input(0,&buttons,&x,&y);};
     try {
         require(SDL_NumJoysticks()==0,"test requires no other controllers");
+        using namespace recompinput;
+        auto legacy=[](int profile) {
+            profiles::reset_profile_bindings(profile,InputDevice::Controller);
+            profiles::set_input_binding(profile,GameInput::BACK_MENU,0,InputField::controller_digital(SDL_CONTROLLER_BUTTON_X));
+            profiles::set_input_binding(profile,GameInput::APPLY_MENU,0,InputField::controller_digital(SDL_CONTROLLER_BUTTON_Y));
+            profiles::set_input_binding(profile,GameInput::APPLY_MENU,1,InputField::controller_digital(SDL_CONTROLLER_BUTTON_START));
+        };
+        const int stock=profiles::add_input_profile("qa-stock-menu","QA old stock menu",InputDevice::Controller,false);
+        const int custom=profiles::add_input_profile("qa-custom-menu","QA custom menu",InputDevice::Controller,true);
+        const int edited=profiles::add_input_profile("qa-edited-menu","QA edited menu",InputDevice::Controller,false);
+        legacy(stock);legacy(custom);profiles::reset_profile_bindings(edited,InputDevice::Controller);
+        profiles::set_input_binding(edited,GameInput::BACK_MENU,0,InputField::controller_digital(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER));
+        const auto gameplay=profiles::get_input_binding(stock,GameInput::B,0);
+        require(dq::upgrade_stock_menu_bindings(false),"legacy stock menu was not upgraded");
+        require(profiles::get_input_binding(stock,GameInput::BACK_MENU,0)==InputField::controller_digital(SDL_CONTROLLER_BUTTON_B),"stock Back is not B");
+        require(profiles::get_input_binding(stock,GameInput::APPLY_MENU,0)==InputField::controller_digital(SDL_CONTROLLER_BUTTON_START)&&profiles::get_input_binding(stock,GameInput::APPLY_MENU,1).is_empty(),"stock Apply is not Start");
+        require(profiles::get_input_binding(custom,GameInput::BACK_MENU,0)==InputField::controller_digital(SDL_CONTROLLER_BUTTON_X),"custom menu binding was changed");
+        require(profiles::get_input_binding(edited,GameInput::BACK_MENU,0)==InputField::controller_digital(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER),"edited binding was changed");
+        require(profiles::get_input_binding(stock,GameInput::B,0)==gameplay,"gameplay binding changed during menu migration");
+        require(!dq::upgrade_stock_menu_bindings(false),"menu migration is not idempotent");
+        std::fprintf(stderr,"CONTROLLER_CHECK_CASE stock-menu-migration-custom-and-gameplay-preserved PASS\n");
         attach();
         require(SDL_IsGameController(index)==SDL_TRUE,"virtual device is not recognized as a gamepad");
         require(SDL_PeepEvents(nullptr,0,SDL_PEEKEVENT,SDL_CONTROLLERDEVICEADDED,SDL_CONTROLLERDEVICEADDED)>0,"startup connection event missing");

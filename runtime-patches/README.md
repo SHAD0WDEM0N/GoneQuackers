@@ -28,6 +28,10 @@ file per submodule, `<submodule>-<n>-<what>.patch`, numbered after that submodul
 - `RecompFrontend-6-menu-input-return.patch`: preserves Return through an Apply/Discard prompt, labels the session
   exit, hides finished prompts before callbacks, releases controller menu keys and negative stick directions, and
   switches focus/cursor before handling the latest mouse, keyboard or controller interaction. Only directions repeat.
+- `RecompFrontend-7-controller-menu-polish.patch`: steady focus outlines, live profile hints, semantic names that
+  preserve resource IDs, explicit directional routes, one-step settings Back, pending shoulder-tab continuation,
+  directional radio selection, usable continuous-slider steps and safe focus restoration after device switching.
+  An optional completed-frame observer supports the opt-in full-menu regression.
 - `rt64-1-cpu-writes-into-a-shown-framebuffer.patch`: what the CPU writes into the framebuffer the VI shows reaches
   the screen. A present carrying those writes shows that framebuffer, not the frames RT64 interpolated from the list that
   drew it, which don't hold them: with MSAA (2x by default) every frame shown at the display's rate came from those. A

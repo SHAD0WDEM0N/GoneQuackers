@@ -232,3 +232,24 @@ the first controller activation. Controller menu keys receive key-up events; onl
 stores the pressed direction and releases it on neutral (the neutral sample's sign cannot identify Up or Left).
 A stick held across a menu transition must centre before navigating the next menu. Gameplay continues to combine
 keyboard and controller profiles; this does not add a free mouse camera to the original fixed-camera game.
+
+Controller navigation uses steady focus borders distinct from mouse hover. The frontend's custom direction search
+previously bypassed explicit string navigation targets; it now resolves a visible, enabled, focusable target before
+its spatial/tree fallback. Default keyword navigation values retain the existing fallback behavior. Launcher routes
+wrap its main choices and connect its header controls. Navigation names for diagnostics use `data-menu-name`;
+private resource IDs must remain intact because event and focus lookup depend on them. Context resource lookup
+checks the resource kind before casting: styles and elements share the pool.
+
+Radio focus selects a choice directly in controller/keyboard mode. Calling the press callback from focus would
+re-enter focus and loop. Sliders give continuous ranges a bounded directional step. The launcher restores its last
+valid selection after settings closes and device switching retains valid focus. Choice prompts keep their safety
+autofocus instead. Shoulder-tab changes retain their requested destination through Apply/Discard; Back closes
+settings one step and Start applies confirmed dirty settings even from a tab header. Hints format actual active
+profile bindings and update with the input mode. Only exact old stock controller Back/Apply bindings migrate to
+B/Start; custom profiles and N64 gameplay mappings remain intact.
+
+An optional completed-UI-frame observer supports `--controller-menu-check` without changing normal input. The
+explicitly marked disposable portable-folder test attaches its own SDL virtual pad in the host and worker, checks
+real RmlUi focus/config transitions, returns through the actual session menu and verifies the retained host/window.
+Its Python runner restores test config JSON and requires an unchanged pak. Coverage and limits are recorded in
+`docs/controller-menu-polish.md`.

@@ -4,6 +4,7 @@
 // --qa-plan opts into isolated, state-checked game tests (game_qa.h).
 // --startup-smoke measures a real launcher frame and exits without starting a game.
 // --controller-check exercises SDL's virtual pad through real event/profile mappings.
+// --controller-menu-check drives the complete native menu/session flow in marked QA folders.
 // The natives the patches call are recomp_api.cpp, the settings config.cpp.
 
 #include <cstdio>
@@ -66,6 +67,7 @@ extern char** environ;
 #include "game_qa.h"
 #include "graphics_qa.h"
 #include "controller_qa.h"
+#include "controller_menu_qa.h"
 #include "startup_trace.h"
 #include "librecomp/game.hpp"
 #include "librecomp/mods.hpp"
@@ -84,7 +86,7 @@ extern char** environ;
 #include "window_icon_bmp.h"
 #endif
 
-const std::string version_string = "0.1.20";
+const std::string version_string = "0.1.21";
 
 template<typename... Ts>
 void exit_error(const char* str, Ts ...args) {
@@ -111,6 +113,7 @@ ultramodern::gfx_callbacks_t::gfx_data_t create_gfx() {
         exit_error("Failed to initialize SDL2: %s\n", SDL_GetError());
     }
 
+    dq::menu_qa::attach();
     fprintf(stdout, "SDL Video Driver: %s\n", SDL_GetCurrentVideoDriver());
     const int controllers = SDL_NumJoysticks();
     fprintf(stderr, "Controller discovery: devices=%d\n", controllers);
@@ -246,6 +249,7 @@ void update_gfx(void*) {
         }
     }
     dq::qa::tick();
+    dq::menu_qa::tick();
     dq::session::tick();
     dq::launcher_audio::set_active(!dq::session::busy()&&!ultramodern::is_game_started());
     dq::session::handle_input();
@@ -673,6 +677,7 @@ int main(int argc, char** argv) {
     install_crash_trace();
     dq::startup_mark("logging ready");
     fprintf(stderr, "Game version: %s\n", version_string.c_str());
+    dq::menu_qa::configure(argc,argv);
     std::optional<ultramodern::renderer::GraphicsApi> graphics_api_override;
     bool graphics_check = false;
     bool controller_check = false;
@@ -862,6 +867,7 @@ int main(int argc, char** argv) {
 
     recompui::register_launcher_init_callback(on_launcher_init);
     recompui::register_launcher_update_callback(on_launcher_update);
+    if(dq::menu_qa::enabled)recompui::register_ui_update_callback(dq::menu_qa::observe);
 
     recomp::rsp::callbacks_t rsp_callbacks{
         .get_rsp_microcode = get_rsp_microcode,
@@ -969,5 +975,5 @@ int main(int argc, char** argv) {
             "The game ended, but the launcher could not reopen. Start GoinQuackersRecompiled again.", nullptr);
         return EXIT_FAILURE;
     }
-    return dq::qa::result.load()!=0?1:dq::session::exit_code();
+    return dq::qa::result.load()!=0||dq::menu_qa::result.load()!=0?1:dq::session::exit_code();
 }

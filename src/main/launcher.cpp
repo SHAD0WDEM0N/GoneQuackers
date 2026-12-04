@@ -2,6 +2,7 @@
 // bundled vector art and fonts; frame-based transforms avoid per-frame layout.
 // Actions use the existing frontend; the application owns game-session lifetime.
 // The duck click plays its original call without the generic confirmation tone.
+// Explicit directional paths and live profile hints keep every action usable with a pad.
 #include "ddgq.h"
 #include "startup_trace.h"
 #include "session_host.h"
@@ -11,6 +12,7 @@
 #include "ultramodern/ultramodern.hpp"
 #include "ultramodern/config.hpp"
 #include "elements/ui_svg.h"
+#include "elements/ui_pseudo_border.h"
 #include <chrono>
 #include <cmath>
 #include <algorithm>
@@ -46,7 +48,7 @@ Element *small_logo{}, *game_name{};
 Svg *emblem{}, *halo{};
 bool title_page = true;
 double burst_at = -100;
-std::string previous_profile, previous_status;
+std::string previous_profile, previous_status, previous_hint;
 const auto started = std::chrono::steady_clock::now();
 Element* pending_focus{};
 int focus_delay{};
@@ -107,6 +109,8 @@ void show_title(bool show) {
     }
     focus_delay=2;
     get_current_context().set_autofocus_element(pending_focus);
+    motion_button->set_nav_manual(NavDirection::Down,show?emblem->get_parent()->get_id():game_options->get_start_game_option()->get_id());
+    sound_button->set_nav_manual(NavDirection::Down,show?emblem->get_parent()->get_id():game_options->get_start_game_option()->get_id());
 }
 class NavigationRoot final : public Element {
     void process_event(const Event& event) override {
@@ -121,7 +125,9 @@ class NavigationRoot final : public Element {
 public:
     NavigationRoot(ResourceId id, Element* parent) : Element(id,parent,Events(EventType::MenuAction)) {}
 };
-void style_button(GameOption* option, bool primary = false, bool compact = false) {
+void style_button(GameOption* option, bool primary = false, bool compact = false, bool circle = false) {
+    auto* focus_ring=get_current_context().create_element<FocusBorder>(option,true);
+    focus_ring->set_border_radius(circle?100:compact?28:24);
     option->set_height(compact ? 47 : 108); option->set_flex_shrink(0);
     option->set_padding(compact ? 12 : 22); option->set_border_width(primary ? 3 : 2);
     option->set_border_color(primary ? gold : line); option->set_border_radius(compact ? 24 : 20);
@@ -177,14 +183,14 @@ void resize_layout(int width, int height) {
         profile->set_top(390);profile->set_width(std::min(720.f,logical*.88f));profile->set_height(112);
         profile->set_font_size(18);profile->set_line_height(26);profile->set_padding(16);
         game_options->set_left(10,Unit::Percent);game_options->set_width(80,Unit::Percent);game_options->set_top(550);game_options->set_gap(12);
-        footer->set_text("A / ENTER  Select     B / ESC  Back     START  Menu");footer->set_font_size(16);
+        footer->set_font_size(18);previous_hint.clear();
     } else {
         small_logo->set_left(7,Unit::Percent);small_logo->set_top(230);small_logo->set_width(650);small_logo->set_height(277);small_logo->unset_transform();
         game_name->set_left(9,Unit::Percent);game_name->set_top(525);game_name->set_width(600);game_name->unset_transform();game_name->set_text_align(TextAlign::Left);game_name->set_font_size(22);
         profile->set_left(9,Unit::Percent);profile->unset_transform();profile->set_top(590);profile->set_width(600);profile->set_height(225);
         profile->set_font_size(24);profile->set_line_height(40);profile->set_padding(25);
         game_options->set_left(55,Unit::Percent);game_options->set_width(37,Unit::Percent);game_options->set_top(280);game_options->set_gap(20);
-        footer->set_text("A / ENTER  Select     B / ESC  Back     START  Title / Menu     F11  Fullscreen");footer->set_font_size(20);
+        footer->set_font_size(22);previous_hint.clear();
     }
     auto& buttons=game_options->get_options();
     for(size_t i=0;i<buttons.size();++i) {
@@ -246,9 +252,9 @@ void dq::init_launcher(recompui::LauncherMenu* menu, bool menu_page) {
     status->set_border_radius(23);status->set_padding(10);
 
     motion_button=context.create_element<GameOption>(root,"ANIMATION ON",[]{toggle("launcher_motion");},GameOptionsMenuLayout::Center);
-    style_button(motion_button,false,true);place(motion_button,0,30,245,47);motion_button->unset_left();motion_button->set_right(208);
+    motion_button->set_navigation_name("launcher-motion");style_button(motion_button,false,true);place(motion_button,0,30,245,47);motion_button->unset_left();motion_button->set_right(208);
     sound_button=context.create_element<GameOption>(root,"SFX ON",[]{toggle("launcher_sounds");},GameOptionsMenuLayout::Center);
-    style_button(sound_button,false,true);place(sound_button,0,30,155,47);sound_button->unset_left();sound_button->set_right(36);
+    sound_button->set_navigation_name("launcher-sfx");style_button(sound_button,false,true);place(sound_button,0,30,155,47);sound_button->unset_left();sound_button->set_right(36);
 
     title_layer=context.create_element<Element>(root);place(title_layer,0,0,100,100,Unit::Percent);title_layer->set_pointer_events(PointerEvents::None);
     title_logo=context.create_element<Element>(title_layer);place(title_logo,50,125,900,383);
@@ -258,19 +264,24 @@ void dq::init_launcher(recompui::LauncherMenu* menu, bool menu_page) {
     badge->set_left(50,Unit::Percent);badge->set_translate_2D(-50,0,Unit::Percent);badge->set_text_align(TextAlign::Center);
     badge->set_background_color(panel);badge->set_border_color(gold);badge->set_border_width(1);badge->set_border_radius(25);badge->set_padding(10);
     auto* duck_button=context.create_element<GameOption>(title_layer,"",[]{burst_at=now();dq::launcher_sound(3);},GameOptionsMenuLayout::Center);
-    style_button(duck_button,true);
+    style_button(duck_button,true,false,true);
     // The duck's own call replaces the generic confirm beep.
     duck_button->set_event_callback([](const Event& e) {
         if(e.type==EventType::Focus && std::get<EventFocus>(e.variant).active)dq::launcher_sound(0);
         return false;
     });
     place(duck_button,50,610,185,185);duck_button->set_left(50,Unit::Percent);
+    duck_button->set_navigation_name("launcher-duck");
+    duck_button->set_nav_manual(NavDirection::Up,motion_button->get_id());
     duck_button->set_pointer_events(PointerEvents::Auto);
     duck_button->set_translate_2D(-50,0,Unit::Percent);duck_button->set_border_radius(100);duck_button->set_background_color({26,72,167,255});
     emblem=art(context,duck_button,"duck");place(emblem,25,25,130,130);
     halo=art(context,title_layer,"halo");place(halo,50,570,265,265);halo->set_left(50,Unit::Percent);halo->set_translate_2D(-50,0,Unit::Percent);halo->set_opacity(.55);
     quack=label(context,title_layer,"QUACK!",58,gold,comic_font);place(quack,50,600,340,90);quack->set_left(50,Unit::Percent);quack->set_translate_2D(-50,0,Unit::Percent);quack->set_text_align(TextAlign::Center);quack->set_opacity(0);
     press_start=context.create_element<GameOption>(title_layer,"PRESS START / ENTER",[]{show_title(false);},GameOptionsMenuLayout::Center);
+    press_start->set_navigation_name("launcher-continue");
+    press_start->set_nav_manual(NavDirection::Up,duck_button->get_id());
+    duck_button->set_nav_manual(NavDirection::Down,press_start->get_id());
     style_button(press_start,true);place(press_start,50,875,620,95);press_start->set_left(50,Unit::Percent);press_start->set_translate_2D(-50,0,Unit::Percent);
     press_start->set_pointer_events(PointerEvents::Auto);
     press_start->set_justify_content(JustifyContent::Center);press_start->set_background_color(gold);press_start->get_label()->set_color({11,24,58,255});
@@ -289,6 +300,10 @@ void dq::init_launcher(recompui::LauncherMenu* menu, bool menu_page) {
     game_options->set_parent(root);game_options->unset_bottom();game_options->set_top(280);game_options->set_left(55,Unit::Percent);
     game_options->set_width(37,Unit::Percent);game_options->set_gap(20);
     annotations.clear();
+    game_options->set_as_navigation_container(NavigationType::Vertical);
+    game_options->set_nav_wrapping(true);
+    motion_button->set_nav_manual(NavDirection::Right,sound_button->get_id());
+    sound_button->set_nav_manual(NavDirection::Left,motion_button->get_id());
     auto* play=game_options->add_start_game_or_load_rom_option("SELECT GAME ROM","START GAME");style_button(play,true);
     auto play_note=annotate(context,play,"Import your USA N64 ROM","ROM");play_caption=play_note.caption;play_badge=play_note.badge;
     auto* settings=game_options->add_settings_option("RECOMP SETTINGS");style_button(settings);annotate(context,settings,"Graphics, controls, audio & launcher","CONFIG");
@@ -298,7 +313,16 @@ void dq::init_launcher(recompui::LauncherMenu* menu, bool menu_page) {
         open_choice_prompt("Quit to desktop?","Close GoneQuackers?","Quit","Back",[]{ultramodern::quit();},[]{},ButtonStyle::Danger,ButtonStyle::Success,true);
     });style_button(quit);annotate(context,quit,"Close GoneQuackers","EXIT");
 #endif
-    auto* help=label(context,root,"A / ENTER  Select     B / ESC  Back     START  Title / Menu     F11  Fullscreen",20,muted,mono_font);footer=help;
+    const char* ids[]={"launcher-play","launcher-settings","launcher-mods","launcher-quit"};
+    auto& options=game_options->get_options();
+    for(size_t i=0;i<options.size();++i) {
+        options[i]->set_navigation_name(ids[i]);
+        options[i]->set_nav_manual(NavDirection::Up,options[(i+options.size()-1)%options.size()]->get_id());
+        options[i]->set_nav_manual(NavDirection::Down,options[(i+1)%options.size()]->get_id());
+        options[i]->set_nav_manual(NavDirection::Right,sound_button->get_id());
+    }
+    auto* help=label(context,root,"",22,muted,"promptfont");footer=help;
+    help->set_navigation_name("launcher-input-hint");
     place(help,36,1015,1250,40);
     context.set_autofocus_element(press_start);show_title(!menu_page);
     int width=0,height=0;get_window_size(width,height);resize_layout(width,height);
@@ -318,6 +342,12 @@ void dq::update_launcher(recompui::LauncherMenu*) {
         if(last_busy==1&&!busy){pending_focus=game_options->get_start_game_option();focus_delay=2;}
         last_busy=int(busy);
     }
+    std::string hint=get_cont_active()?"D-PAD / STICK Move    ":"ARROWS Move    ";
+    hint+=get_menu_action_hint(MenuAction::Accept)+" Select    ";
+    hint+=get_menu_action_hint(get_cont_active()?MenuAction::Back:MenuAction::Toggle)+" Back    ";
+    hint+=get_menu_action_hint(MenuAction::Apply)+" Title / Menu";
+    if(!compact_layout&&!get_cont_active())hint+="    F11 Fullscreen";
+    if(hint!=previous_hint){footer->set_text(hint);previous_hint=hint;}
     const double time=now();
     static double previous=time, animation_time=0;
     const double elapsed=time-previous;previous=time;
