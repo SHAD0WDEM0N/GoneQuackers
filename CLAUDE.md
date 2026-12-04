@@ -44,8 +44,7 @@ This repo is the game: its recompilation, the hooks and patches over it, the des
   adapts the project owner's supplied launcher artwork. It contains no extracted ROM data; source and generated sizes
   are documented in `icons/README.md`.
 - GitHub is the primary project home. Windows releases use `tools/package_windows.py` and the manually invoked
-  `tools/publish_github_release.py`, with notes in `releases/`; see `docs/publishing-releases.md`. The GitLab publisher
-  remains a legacy helper and is never invoked automatically.
+  `tools/publish_github_release.py`, with notes in `releases/`; see `docs/publishing-releases.md`.
 - The scope is the game as it plays, plus what a web page needs (RT64 interpolation to the display's rate, resolution
   Auto), plus modern enhancements: each an option with an Original value that plays as the console does, none
   changing how the game plays. USA only.

@@ -47,7 +47,7 @@ Do not replace the packaged DLL with an unpatched SDL binary: held keyboard inpu
 GitHub Actions runs source hygiene and Python tests without a ROM. It does not build the complete game on a hosted
 runner or publish releases. Use the PowerShell wrapper above on a trusted local Windows machine with your own ROM.
 A future private build runner must keep its ROM outside the checkout and must not upload it as a variable, artifact,
-cache or repository file. The original GitLab CI configuration is retained for historical/private-runner reference.
+cache or repository file.
 
 Releases are prepared and published manually as described in [publishing releases](publishing-releases.md).
 Each upload/publication needs the owner's explicit go-ahead; no build or tag automatically publishes a release.

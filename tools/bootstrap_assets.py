@@ -1,6 +1,6 @@
 """Fetch unchanged launcher fonts from the pinned source, verifying every SHA-256.
 
-The source-only GitLab import excludes these large binary files. These are
+The source checkout excludes these large binary files. These are
 launcher fonts, never game assets or ROM data. Existing files are only accepted
 when they match the lock file.
 """

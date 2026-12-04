@@ -15,8 +15,7 @@ python tools/publish_github_release.py --package out/GoneQuackers-windows-x64-v0
 ```
 
 The preview validates the ZIP's manifest, hashes, runtime files, source provenance and version. Review its ZIP hash,
-source commit and notes. The original v0.1.21 package retains valid pre-migration GitLab provenance; its source commit
-is preserved unchanged on GitHub. New packages record the GitHub repository. Existing tags are never moved or deleted.
+source commit and notes. Packages record the GitHub repository and exact published source commit. Existing tags are never moved or deleted.
 
 ## Explicit draft preparation
 
@@ -46,4 +45,4 @@ python tools/publish_github_release.py --package out/GoneQuackers-windows-x64-v0
 It verifies the draft assets again before changing it to a public prerelease. It refuses to modify an already-published
 release. Verify the public Windows download and then update the README/player guide's availability wording.
 The automatic Source code ZIP/TAR is separate from the Windows player ZIP. A future release needs a fresh explicit
-instruction; neither flag grants standing permission. The old GitLab helper remains for historical/manual use only.
+instruction; neither flag grants standing permission.

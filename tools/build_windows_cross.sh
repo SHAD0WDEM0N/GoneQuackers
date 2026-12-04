@@ -29,7 +29,7 @@ Usage: tools/build_windows_cross.sh --llvm-root DIR --xwin-root DIR --mips-bin D
   --jobs N             Parallel compile jobs (default: 3)
   --build-dir DIR      Windows CMake build directory
   --output FILE        Resulting Windows zip
-  --source-ref SHA     Published GitLab source commit recorded in the package
+  --source-ref SHA     Published GitHub source commit recorded in the package
   --report FILE        Optional build/playtest report to include in the package
   --skip-bootstrap     Use dependencies/assets already restored
   --help               Show this help

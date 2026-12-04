@@ -14,7 +14,7 @@ boots also suspend launcher audio before the first game audio submission. Web au
 The supplied track is separate from the ROM and is not extracted from it. Source/conversion hashes and decoder
 attribution are in `assets/launcher/README.md`. The asset's size and SHA-256 are pinned in `dependencies.lock.json`;
 Windows packaging fails if it is missing or modified.
-The track is provided in the Windows bundle rather than the GitLab source commit. Source builders copy
+The track is provided in the Windows bundle rather than the source commit. Source builders copy
 `assets/launcher/theme.ogg` from that bundle into the checkout; its locked hash identifies the exact asset.
 
 ## Validation

@@ -3,7 +3,7 @@
 No build/tag/CI hook invokes this script. --prepare-draft uploads to a private
 draft prerelease; --publish also makes that reviewed release public. Both require
 the owner's specific go-ahead. Default preview never invokes gh or the network.
-The shared player-package validator also accepts pre-migration GitLab provenance.
+The shared player-package validator requires GitHub source provenance.
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 REPO = "SHAD0WDEM0N/GoneQuackers"
 URL = "https://github.com/" + REPO
-spec = importlib.util.spec_from_file_location("release_package_validation", Path(__file__).with_name("publish_gitlab_release.py"))
+spec = importlib.util.spec_from_file_location("release_package_validation", Path(__file__).with_name("release_package.py"))
 validation = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(validation)
 validate_package = validation.validate_package

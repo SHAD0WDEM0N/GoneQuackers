@@ -46,7 +46,7 @@ ROM fixtures only under ignored `build/` directories. No ROM content is tracked.
   RDRAM load/store and a COP1 square-root delay slot. The actual Windows PE also passed all 59 checks under Wine64;
   Windows CTest passed 1/1. This verifies CPU-test execution, not the Windows game application.
 - Verified the ROM importer with ten tests plus actual archive and plain-ROM imports.
-- Added a complete Windows build/package script and manual private-runner GitLab job.
+- Added a complete Windows build/package script and manual private-runner build job.
 - Built the **complete Windows x64 game application**, `GoinQuackersRecompiled.exe`, with clang-cl/lld-link using
   MSVC CRT 14.44 and Windows SDK 10.0.26100. This includes the runtime, frontend, renderer, CPU/RSP code, MIPS patches
   and Windows icon resource. The complete build exited successfully.
@@ -55,7 +55,7 @@ ROM fixtures only under ignored `build/` directories. No ROM content is tracked.
 - Added a Linux-to-Windows MSVC toolchain and reproducible cross-build/package commands in
   `docs/windows-cross-build.md`. Native Linux helper tools perform code generation and shader compilation.
 - Parsed the Windows script with PowerShell and validated the CI YAML.
-- GitLab source-validation pipeline passed; all 127 imported source files matched their workspace Git blob hashes.
+- Source-validation pipeline passed; all 127 imported source files matched their workspace Git blob hashes.
 - A fresh source-only download fetched and verified all four launcher fonts successfully.
 - Built and linked the complete Linux application, including renderer, frontend, runtime, recompiled game and MIPS
   patches. Dynamic library resolution passed without missing dependencies.

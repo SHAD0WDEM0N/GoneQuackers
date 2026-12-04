@@ -45,8 +45,8 @@ Please report successful sessions as well as bugs, especially level completion a
 
 ## Source, development and credits
 
-The complete game implementation and player documentation are on **main**. The original GitLab development
-branch and documentation branch are preserved as **bootstrap/windows-recomp** and **archive/gitlab-main**.
+The complete game implementation and player documentation are on **main**. Earlier development and
+documentation branches are preserved as **bootstrap/windows-recomp** and **archive/docs-main**.
 See [migration provenance](docs/github-migration.md) and [manual release publishing](docs/publishing-releases.md).
 
 - [Build on Windows](docs/windows-build.md)

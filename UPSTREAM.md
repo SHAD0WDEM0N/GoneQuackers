@@ -12,7 +12,7 @@ come from that project. It credits Rayman 2: Recompiled, N64Recomp, N64ModernRun
 Their licenses and notices remain in their pinned source checkouts.
 
 GoneQuackers adds ROM import/normalization, deterministic dependency and launcher-font bootstrap, Windows build
-automation, GitLab CI and isolated translated-code validation. The four launcher fonts are fetched unchanged from
+automation, CI and isolated translated-code validation. The four launcher fonts are fetched unchanged from
 the imported revision with SHA-256 verification; they are not ROM-derived assets.
 
 The original README is preserved in `docs/UPSTREAM-README.md`. This project does not claim to have independently

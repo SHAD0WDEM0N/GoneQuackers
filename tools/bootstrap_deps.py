@@ -1,4 +1,4 @@
-"""Fetch the exact upstream dependencies, including on API-imported GitLab checkouts.
+"""Fetch the exact upstream dependencies, including on API-imported source checkouts.
 
 Never resets a checkout or removes local edits. Runtime patches intentionally dirty
 these checkouts; only their HEAD commit is checked here.

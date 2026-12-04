@@ -52,8 +52,8 @@ python3 tools/package_windows.py --build-dir build/windows-msvc \
 
 The packager checks x64 PE headers and reads only the explicit application files and launcher assets. It never includes the ROM or generated game-code source. Compilation, packaging and successful Wine startup are distinct checks; test the title screen, a level, controls, audio and saving on native Windows before judging the game complete.
 
-`--source-ref` records the corresponding full published GitLab commit SHA in `support/BUILD.json`, alongside the
-local Git commit and whether the tracked working tree contained changes. This keeps a GitLab source import's
+`--source-ref` records the corresponding full published GitHub commit SHA in `support/BUILD.json`, alongside the
+local Git commit and whether the tracked working tree contained changes. This keeps a source import's
 revision distinct from its original upstream Git history. `--include-diagnostics` adds PDB/MAP symbols and diagnostic
 scripts; with it, `--report` adds a Markdown, text or JSON playtest report under `support/`. Player packages exclude
 these files. Every payload has a SHA-256 in the build metadata. The wrapper forwards source-ref and report; invoke
