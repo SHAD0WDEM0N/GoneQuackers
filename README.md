@@ -11,8 +11,9 @@ This is an unofficial fan project, not affiliated with or endorsed by Disney, Ub
 **[Windows installation and player guide](docs/player-guide.md)**
 
 1. Obtain the complete **GoneQuackers-windows-x64-v0.1.21.zip** test package from the project maintainer.
-   There is currently no Windows binary attached to [GitLab Releases](https://gitlab.com/SHAD0WDEM0N/gonequackers/-/releases).
-   GitLab's **Download source code** archives do not contain a playable EXE.
+   The first GitHub release is being prepared as a draft; published Windows ZIPs will appear under
+   [GitHub Releases](https://github.com/SHAD0WDEM0N/GoneQuackers/releases).
+   GitHub's automatic **Source code** archives do not contain a playable EXE.
 2. Extract the entire ZIP into a new folder and run **GoinQuackersRecompiled.exe**. Keep the supplied DLLs and
    **assets/** folder together. No compiler, SDK or separate emulator is required.
 3. Press **Enter / Start**, choose **Select Game ROM**, select your extracted supported USA N64 ROM, then **Start Game**.
@@ -21,7 +22,7 @@ This is an unofficial fan project, not affiliated with or endorsed by Disney, Ub
 Only the supported USA N64 revision is accepted; other platforms, regions and modified revisions will not work.
 See the guide for exact compatibility and archive extraction. Do not post ROMs or ROM download links.
 
-The project is currently private: testers need GitLab project access to read these pages and submit reports.
+This is the public project home. The original game ROM is never part of a release or the repository.
 
 ## What to expect
 
@@ -38,30 +39,29 @@ here. Android support is planned; there is no Android APK.
 
 ## Help test the game
 
-[Open an issue](https://gitlab.com/SHAD0WDEM0N/gonequackers/-/issues/new) and select the **Playtest report** template.
+[Open an issue](https://github.com/SHAD0WDEM0N/GoneQuackers/issues/new/choose) and select the **Playtest report** template.
 Include the build version, Windows/GPU/driver details, controller connection, settings and steps to reproduce.
 The [player guide](docs/player-guide.md#report-a-problem-or-test-result) explains where to find logs and what to test.
 Please report successful sessions as well as bugs, especially level completion and save/load results.
 
 ## Source, development and credits
 
-The game implementation is on
-[bootstrap/windows-recomp](https://gitlab.com/SHAD0WDEM0N/gonequackers/-/tree/bootstrap/windows-recomp), tracked in
-[draft merge request !1](https://gitlab.com/SHAD0WDEM0N/gonequackers/-/merge_requests/1). The default branch provides
-the player introduction and guide while the game changes remain under review.
+The complete game implementation and player documentation are on **main**. The original GitLab development
+branch and documentation branch are preserved as **bootstrap/windows-recomp** and **archive/gitlab-main**.
+See [migration provenance](docs/github-migration.md) and [manual release publishing](docs/publishing-releases.md).
 
-- [Build on Windows](https://gitlab.com/SHAD0WDEM0N/gonequackers/-/blob/bootstrap/windows-recomp/docs/windows-build.md)
-- [Cross-build the Windows EXE on Linux](https://gitlab.com/SHAD0WDEM0N/gonequackers/-/blob/bootstrap/windows-recomp/docs/windows-cross-build.md)
-- [Controller menu validation and limits](https://gitlab.com/SHAD0WDEM0N/gonequackers/-/blob/bootstrap/windows-recomp/docs/controller-menu-polish.md)
-- [Save/load validation and remaining checks](https://gitlab.com/SHAD0WDEM0N/gonequackers/-/blob/bootstrap/windows-recomp/docs/save-load-validation.md)
+- [Build on Windows](docs/windows-build.md)
+- [Cross-build the Windows EXE on Linux](docs/windows-cross-build.md)
+- [Controller menu validation and limits](docs/controller-menu-polish.md)
+- [Save/load validation and remaining checks](docs/save-load-validation.md)
 
 This adapts [n64hub's existing game port](https://github.com/n64hub/donald-duck-goin-quackers-recomp), pinned at
 **cd7b15e44f5b58fed48a1687c15f774a60db7160**, retaining its function maps, hooks and runtime integration.
 It builds on N64Recomp, N64ModernRuntime, RecompFrontend and RT64. See
-[upstream attribution](https://gitlab.com/SHAD0WDEM0N/gonequackers/-/blob/bootstrap/windows-recomp/UPSTREAM.md) and
-the [original README](https://gitlab.com/SHAD0WDEM0N/gonequackers/-/blob/bootstrap/windows-recomp/docs/UPSTREAM-README.md).
+[upstream attribution](UPSTREAM.md) and
+the [original README](docs/UPSTREAM-README.md).
 
 Recompilation source is GPL-3.0; see
-[LICENSE](https://gitlab.com/SHAD0WDEM0N/gonequackers/-/blob/bootstrap/windows-recomp/LICENSE).
+[LICENSE](LICENSE).
 Bundled dependencies retain their own notices in the download's **licenses/** folder. The original game and its
 characters belong to their respective rights holders; the source license does not grant rights to distribute its ROM.

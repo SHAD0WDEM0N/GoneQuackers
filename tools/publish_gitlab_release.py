@@ -46,7 +46,7 @@ def validate_package(package: Path, tag: str) -> dict:
                     or item.is_dir() or stat.S_ISLNK(item.external_attr >> 16)):
                 raise ValueError("Unsafe archive entry: " + item.filename)
         metadata = json.loads(archive.read(PREFIX + "support/BUILD.json"))
-        if (metadata.get("project") != "GoneQuackers" or metadata.get("repository") != REPOSITORY
+        if (metadata.get("project") != "GoneQuackers" or metadata.get("repository") not in {REPOSITORY, "https://github.com/SHAD0WDEM0N/GoneQuackers"}
                 or metadata.get("target") != "windows-x86_64-msvc" or not metadata.get("msvc_runtime_included")):
             raise ValueError("Not a complete GoneQuackers Windows player package")
         source = metadata.get("published_source_commit", "")

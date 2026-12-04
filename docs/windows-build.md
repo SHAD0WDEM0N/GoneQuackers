@@ -36,10 +36,12 @@ Windows builds SDL 2.30.3 from its pinned source archive with the embedded-viewp
 `DQ_SDL2_SOURCE_URL` may point to a local copy of the same archive for offline builds; its SHA-256 is always checked.
 Do not replace the packaged DLL with an unpatched SDL binary: held keyboard input in the embedded game depends on this fix.
 
-## GitLab runner
+## GitHub validation and private builds
 
-`.gitlab-ci.yml` automatically validates tracked source without a ROM. Its **windows-full-build** job is manual and requires your own private Windows shell runner tagged `windows`. No available Windows runner is assumed, and this setup does not register or provision one.
+GitHub Actions runs source hygiene and Python tests without a ROM. It does not build the complete game on a hosted
+runner or publish releases. Use the PowerShell wrapper above on a trusted local Windows machine with your own ROM.
+A future private build runner must keep its ROM outside the checkout and must not upload it as a variable, artifact,
+cache or repository file. The original GitLab CI configuration is retained for historical/private-runner reference.
 
-Install the prerequisites on that runner under its service account, place the ROM in a local directory outside its checkout, and set `ROM_PATH` in the runner's local environment. Start the manual job in GitLab to build. Do not upload the ROM as a CI variable, artifact, cache or repository file. The only uploaded artifact is the finished Windows zip, retained for 14 days. Build logs do not intentionally contain ROM bytes. A private runner with the local ROM must run only trusted branches.
-
-The job compiles the complete application when run on that Windows machine. It does not replace a Windows gameplay test, and its manual job status is independent of the source-only validation.
+Releases are prepared and published manually as described in [publishing releases](publishing-releases.md).
+Each upload/publication needs the owner's explicit go-ahead; no build or tag automatically publishes a release.

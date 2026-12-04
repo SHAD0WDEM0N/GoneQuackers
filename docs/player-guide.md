@@ -17,13 +17,13 @@ links to the repository, releases or issue tracker.
 
 ## 1. Get the Windows game package
 
-The current test package is **GoneQuackers-windows-x64-v0.1.21.zip**, distributed directly by the project maintainer.
-[GitLab Releases](https://gitlab.com/SHAD0WDEM0N/gonequackers/-/releases) currently has no Windows binary attached.
-If you have not received the ZIP, ask the maintainer for the test build. GitLab's **Download source code** ZIP/TAR
-contains source files and must be built separately; it is not the player download.
+The current test package is **GoneQuackers-windows-x64-v0.1.21.zip**. Published builds appear under **Assets** on
+[GitHub Releases](https://github.com/SHAD0WDEM0N/GoneQuackers/releases). The first GitHub test release is being prepared
+as a draft and becomes downloadable publicly only after the maintainer publishes it. Until then, obtain the test ZIP
+directly from the maintainer. The automatic **Source code** ZIP/TAR contains source files, not the Windows game.
 
-The GitLab project is currently private. Invited testers must sign in with an account that has project access;
-a shared project URL alone does not grant access.
+The project and player guide are public. A GitHub account is needed to submit an issue; it is not needed to download
+a published public release.
 
 For the unchanged v0.1.21 ZIP, the optional SHA-256 download check is:
 
@@ -177,7 +177,7 @@ leave incompatible DLLs or test files behind. Do not delete your data folder to 
 
 ## Report a problem or test result
 
-[Create a GitLab issue](https://gitlab.com/SHAD0WDEM0N/gonequackers/-/issues/new) and choose **Playtest report**.
+[Create a GitHub issue](https://github.com/SHAD0WDEM0N/GoneQuackers/issues/new/choose) and choose **Playtest report**.
 Include:
 
 - Build version and whether this is a fresh extraction or an update.
@@ -208,5 +208,5 @@ broader hardware/controller compatibility, longer playthroughs, full-stage compl
 still need testing. Keep backups of test progress.
 
 There is no ready-to-play Linux package or Android APK for this release. See the
-[development source](https://gitlab.com/SHAD0WDEM0N/gonequackers/-/tree/bootstrap/windows-recomp) for build instructions,
+[development source](https://github.com/SHAD0WDEM0N/GoneQuackers) for build instructions,
 validation reports and platform work. [Return to the project introduction](../README.md).

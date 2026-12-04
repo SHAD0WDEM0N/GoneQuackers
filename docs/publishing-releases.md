@@ -1,43 +1,46 @@
-# Publish a Windows test release
+# Publish a Windows test release on GitHub
 
-Publishing is manual and requires the project owner's explicit go-ahead for each release. Building, committing,
-creating a tag, updating notes or running validation does not authorise an upload. No build, CI or scheduled hook
-invokes this publisher. The default command only checks and previews local files.
+Every release upload/publication requires the owner's explicit go-ahead for that specific release. Building,
+committing, creating a tag, changing notes or passing tests is not approval. No build, tag, CI or scheduled hook
+invokes this publisher. Its default command is a local preview with no authentication, network access or uploads.
 
 ## Prepare and review
 
-Build and playtest the Windows game, then use `tools/package_windows.py` to create the complete player ZIP with
-`--source-ref` set to the exact published game-source commit. Keep the versioned filename, for example
-`GoneQuackers-windows-x64-v0.1.21.zip`. Write player-facing notes in `releases/v0.1.21.md`, including the supported
-ROM requirement, installation, tested behavior and current testing limits. Never include the ROM or player saves.
-
-Preview without authenticating, contacting GitLab or uploading anything:
+Build/playtest the Windows game and create a complete versioned player ZIP with `tools/package_windows.py`.
+Set `--source-ref` to the exact published game-source commit, not the current documentation or tooling commit.
+Write reviewed player notes in `releases/v0.1.21.md` (using the corresponding version). Never include a ROM or saves.
 
 ```sh
-python tools/publish_gitlab_release.py --package out/GoneQuackers-windows-x64-v0.1.21.zip --tag v0.1.21
+python tools/publish_github_release.py --package out/GoneQuackers-windows-x64-v0.1.21.zip --tag v0.1.21
 ```
 
-Review the version, ZIP hash, source commit and notes. The source commit comes from the verified package metadata,
-not the checkout's current branch. Documentation-only `main` is not the game build's source. Existing tags are never
-moved or deleted; a conflicting tag is rejected.
+The preview validates the ZIP's manifest, hashes, runtime files, source provenance and version. Review its ZIP hash,
+source commit and notes. The original v0.1.21 package retains valid pre-migration GitLab provenance; its source commit
+is preserved unchanged on GitHub. New packages record the GitHub repository. Existing tags are never moved or deleted.
 
-## Publish only after approval
+## Explicit draft preparation
 
-The publishing machine needs GitLab CLI (`glab`) authenticated to gitlab.com with project release/package access.
-Authentication stays in glab's credential store; do not commit tokens or put them in release notes or chat.
-`glab auth login --hostname gitlab.com --web` is a one-time interactive setup where supported by the machine.
-
-After the owner authorises this specific release, run the reviewed command with `--publish`:
+The publishing machine needs authenticated GitHub CLI (`gh`) access to this repository's releases. Use the managed
+connection where available, or `gh auth login` for an interactive setup. Do not commit credentials or put them in chat.
+After approval to upload this version, prepare a private draft prerelease:
 
 ```sh
-python tools/publish_gitlab_release.py --package out/GoneQuackers-windows-x64-v0.1.21.zip --tag v0.1.21 --publish
+python tools/publish_github_release.py --package out/GoneQuackers-windows-x64-v0.1.21.zip --tag v0.1.21 --prepare-draft
 ```
 
-The command creates the versioned GitLab release/tag at the build's source when absent, uploads the Windows ZIP
-and SHA-256 sidecar to the project's Generic Package Registry, downloads and hashes each, and adds release asset
-links. It reuses identical package files on retry and refuses different bytes at an existing version. Existing release
-notes/title are preserved on retry. The source archive is generated separately by GitLab.
+The command uploads the ZIP and SHA-256 sidecar, downloads both from GitHub and verifies their bytes. A retry reuses
+identical assets and preserves existing notes. Conflicting source tags or different asset bytes stop the process;
+there is no overwrite/clobber path. A draft is visible to authorised maintainers, not a public player download.
 
-Verify the final Windows download and the project/package visibility for the intended audience. Update the README
-and player guide's download links only after the assets are verified. A future release requires a fresh explicit
-instruction from the owner; `--publish` is not standing permission.
+## Explicit publication
+
+After the owner approves public publication of that exact version, use the reviewed command with `--publish`:
+
+```sh
+python tools/publish_github_release.py --package out/GoneQuackers-windows-x64-v0.1.21.zip --tag v0.1.21 --publish
+```
+
+It verifies the draft assets again before changing it to a public prerelease. It refuses to modify an already-published
+release. Verify the public Windows download and then update the README/player guide's availability wording.
+The automatic Source code ZIP/TAR is separate from the Windows player ZIP. A future release needs a fresh explicit
+instruction; neither flag grants standing permission. The old GitLab helper remains for historical/manual use only.

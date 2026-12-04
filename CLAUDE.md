@@ -38,13 +38,14 @@ This repo is the game: its recompilation, the hooks and patches over it, the des
 
 - Every release upload or publication requires the project owner's explicit go-ahead for that specific release.
   Preparing builds, notes and previews is allowed; never auto-upload future releases from builds, tags, CI or schedules.
-  `tools/publish_gitlab_release.py` previews by default and needs an explicit `--publish` after approval.
+  `tools/publish_github_release.py` previews by default; `--prepare-draft` and `--publish` both need specific approval.
 - No ROMs, ROM-derived assets or extracted game data in git, CI or PRs (`tools/ci/check_repo.py` checks). Nothing made
   from the ROM is committed but `syms/`'s names, addresses and sizes. The comic duck icon (`icons/duck-master.png`, the thumbnail and native icons built by `tools/icon.py`)
   adapts the project owner's supplied launcher artwork. It contains no extracted ROM data; source and generated sizes
   are documented in `icons/README.md`.
-- Windows GitLab releases use `tools/package_windows.py` and the manually invoked `tools/publish_gitlab_release.py`,
-  with notes in `releases/`; see `docs/publishing-releases.md`. Upstream's `tools/release.sh` retains its GitHub path.
+- GitHub is the primary project home. Windows releases use `tools/package_windows.py` and the manually invoked
+  `tools/publish_github_release.py`, with notes in `releases/`; see `docs/publishing-releases.md`. The GitLab publisher
+  remains a legacy helper and is never invoked automatically.
 - The scope is the game as it plays, plus what a web page needs (RT64 interpolation to the display's rate, resolution
   Auto), plus modern enhancements: each an option with an Original value that plays as the console does, none
   changing how the game plays. USA only.

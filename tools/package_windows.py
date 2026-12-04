@@ -50,7 +50,7 @@ def main() -> int:
     parser.add_argument("--build-dir", type=Path, default=ROOT / "build/windows-msvc")
     parser.add_argument("--output", type=Path, default=ROOT / "out/GoneQuackers-windows-x64.zip")
     parser.add_argument("--redist-dir", type=Path, help="Official MSVC x64 runtime DLL directory")
-    parser.add_argument("--source-ref", help="Published GitLab source commit corresponding to this build")
+    parser.add_argument("--source-ref", help="Published source commit corresponding to this build")
     parser.add_argument("--report", type=Path, help="Optional Markdown/text/JSON build and playtest report")
     parser.add_argument("--include-diagnostics", action="store_true", help="Include symbols, diagnostic scripts and the playtest report")
     args = parser.parse_args()
@@ -114,7 +114,7 @@ def main() -> int:
     hashes = {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in sorted(files.items())}
     metadata = {
         "project": "GoneQuackers",
-        "repository": "https://gitlab.com/SHAD0WDEM0N/gonequackers",
+        "repository": "https://github.com/SHAD0WDEM0N/GoneQuackers",
         "source_commit": git_output("rev-parse", "HEAD"),
         "source_tree_dirty": bool(git_output("status", "--porcelain", "--untracked-files=no", "--ignore-submodules=all")),
         "published_source_commit": args.source_ref.lower() if args.source_ref else None,
