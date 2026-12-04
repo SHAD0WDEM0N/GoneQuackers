@@ -203,9 +203,9 @@ report session length, levels completed and save/load results.
 
 The v0.1.21 Windows build passes 50 automated menu checks with an SDL virtual controller, including returning to the
 same launcher window without changing a test pak. Startup controller discovery and profile preservation also pass.
-These do not replace physical controller, native GPU/audio driver or full-playthrough checks. Full-stage completion
-and earned-save persistence need broader testing; an earlier unexpected audio RSP jump remains under investigation.
-Keep backups of test progress.
+The latest player playtest confirms working game audio on native Windows. That result covers the tested setup;
+broader hardware/controller compatibility, longer playthroughs, full-stage completion and earned-save persistence
+still need testing. Keep backups of test progress.
 
 There is no ready-to-play Linux package or Android APK for this release. See the
 [development source](https://gitlab.com/SHAD0WDEM0N/gonequackers/-/tree/bootstrap/windows-recomp) for build instructions,
