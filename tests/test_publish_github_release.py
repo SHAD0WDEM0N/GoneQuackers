@@ -29,6 +29,8 @@ class GitHubReleaseTests(unittest.TestCase):
         self.downloads = set()
 
     def api(self, endpoint, **kwargs):
+        if "/releases?" in endpoint:
+            return [self.release] if self.release else []
         if "/commits/" in endpoint:
             return {"sha": self.plan["source_commit"]}
         if "/git/ref/tags/" in endpoint:
@@ -44,7 +46,7 @@ class GitHubReleaseTests(unittest.TestCase):
             self.assertIn("--draft", arguments)
             self.assertIn("--prerelease", arguments)
             self.assertEqual(arguments[arguments.index("--target") + 1], self.plan["source_commit"])
-            self.release = dict(draft=True, tag_name="v0.1.21", html_url="https://github.com/example/draft", assets=[])
+            self.release = dict(id=123, draft=True, tag_name="v0.1.21", html_url="https://github.com/example/draft", assets=[])
         if arguments[:2] == ("release", "upload"):
             path = Path(arguments[3].split("#")[0])
             asset_id = len(self.remote) + 1
@@ -68,6 +70,12 @@ class GitHubReleaseTests(unittest.TestCase):
             publisher.main(["--package", str(self.package), "--tag", "v0.1.21", "--notes", str(self.notes)])
         gh.assert_not_called()
         prepare.assert_not_called()
+
+    def test_upload_authentication_error_identifies_the_upload_host(self):
+        result = mock.Mock(returncode=1, stdout=b"", stderr=b"HTTP 401: Bad credentials (https://uploads.github.com/repos/example/project/releases/1/assets)")
+        with mock.patch.object(publisher.subprocess, "run", return_value=result):
+            with self.assertRaisesRegex(RuntimeError, "uploads.github.com"):
+                publisher.gh("release", "upload", "v0.1.21", "reviewed.zip")
 
     def test_draft_preparation_never_publishes(self):
         self.run_prepare()
@@ -101,7 +109,7 @@ class GitHubReleaseTests(unittest.TestCase):
         gh.assert_not_called()
 
     def test_draft_without_tag_cannot_use_a_different_target(self):
-        self.release = dict(draft=True, tag_name="v0.1.21", target_commitish="other", assets=[])
+        self.release = dict(id=123, draft=True, tag_name="v0.1.21", target_commitish="other", assets=[])
         def api(endpoint, **kwargs):
             if "/git/ref/tags/" in endpoint:
                 return None
@@ -113,6 +121,13 @@ class GitHubReleaseTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "different source"):
                 publisher.prepare_release(self.plan, self.notes, "Reviewed title")
         gh.assert_not_called()
+
+    def test_drafts_are_found_by_paginated_listing_then_release_id(self):
+        draft = dict(id=456, tag_name="v0.1.21", draft=True)
+        first_page = [dict(id=i, tag_name=f"other-{i}") for i in range(100)]
+        with mock.patch.object(publisher, "api", side_effect=[first_page, [draft]]) as api:
+            self.assertEqual(publisher.find_release("repos/example/project", "v0.1.21"), draft)
+        self.assertIn("page=2", api.call_args_list[1].args[0])
 
 
 if __name__ == "__main__":

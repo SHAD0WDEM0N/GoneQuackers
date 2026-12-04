@@ -22,6 +22,9 @@ is preserved unchanged on GitHub. New packages record the GitHub repository. Exi
 
 The publishing machine needs authenticated GitHub CLI (`gh`) access to this repository's releases. Use the managed
 connection where available, or `gh auth login` for an interactive setup. Do not commit credentials or put them in chat.
+Some managed connections permit Git/API operations but lack authentication for `uploads.github.com`. If an upload
+returns HTTP 401 there, stop and provide upload-capable gh authentication or an explicitly approved private build
+runner with GitHub's job token. Do not treat successful source pushes as proof that binary uploads are authorised.
 After approval to upload this version, prepare a private draft prerelease:
 
 ```sh

@@ -10,10 +10,9 @@ This is an unofficial fan project, not affiliated with or endorsed by Disney, Ub
 
 **[Windows installation and player guide](docs/player-guide.md)**
 
-1. Obtain the complete **GoneQuackers-windows-x64-v0.1.21.zip** test package from the project maintainer.
-   The first GitHub release is being prepared as a draft; published Windows ZIPs will appear under
-   [GitHub Releases](https://github.com/SHAD0WDEM0N/GoneQuackers/releases).
-   GitHub's automatic **Source code** archives do not contain a playable EXE.
+1. Download the complete **Windows x64 ZIP** from the [v0.1.21 test release](https://github.com/SHAD0WDEM0N/GoneQuackers/releases/tag/TestRelease1)
+   under **Assets**. Choose **GoneQuackers-windows-x64.zip**. GitHub's automatic **Source code** archives
+   do not contain a playable EXE.
 2. Extract the entire ZIP into a new folder and run **GoinQuackersRecompiled.exe**. Keep the supplied DLLs and
    **assets/** folder together. No compiler, SDK or separate emulator is required.
 3. Press **Enter / Start**, choose **Select Game ROM**, select your extracted supported USA N64 ROM, then **Start Game**.

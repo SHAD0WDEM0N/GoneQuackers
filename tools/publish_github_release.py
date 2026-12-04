@@ -31,6 +31,8 @@ def gh(*arguments, binary=False, missing_ok=False):
     if run.returncode:
         if missing_ok and (b"HTTP 404" in run.stderr or b'"404' in run.stdout):
             return None
+        if b"uploads.github.com" in run.stderr and b"401" in run.stderr:
+            raise RuntimeError("Asset upload authentication failed on uploads.github.com; API/git access alone is insufficient. Authenticate gh for release uploads or use an explicitly approved private build runner")
         raise RuntimeError("GitHub request failed; check gh authentication, repository permissions and the release state")
     return run.stdout if binary else run.stdout.decode().strip()
 
@@ -41,6 +43,19 @@ def api(endpoint, *, binary=False, missing_ok=False):
         arguments += ["--header", "Accept: application/octet-stream"]
     result = gh(*arguments, binary=binary, missing_ok=missing_ok)
     return result if binary or result is None else json.loads(result)
+
+
+def find_release(base, tag):
+    # GET /releases/tags/:tag only resolves published releases. The authenticated
+    # list includes drafts, which must subsequently be read by their release ID.
+    for page in range(1, 101):
+        releases = api(f"{base}/releases?per_page=100&page={page}")
+        for release in releases:
+            if release["tag_name"] == tag:
+                return release
+        if len(releases) < 100:
+            return None
+    raise RuntimeError("Release listing exceeded the supported pagination bound")
 
 
 def check_tag(base, tag, source):
@@ -66,14 +81,16 @@ def prepare_release(plan, notes, title, *, publish_now=False):
     if api(f"{base}/commits/{source}")["sha"] != source:
         raise ValueError("Build source does not resolve exactly on GitHub")
     check_tag(base, tag, source)
-    release_path = f"{base}/releases/tags/{tag}"
-    release = api(release_path, missing_ok=True)
+    release = find_release(base, plan["tag"])
     if release is not None and not release["draft"]:
         raise ValueError("This release is already public; this tool does not modify published releases")
     if release is None:
         gh("release", "create", plan["tag"], "--repo", REPO, "--target", source,
            "--title", title, "--notes-file", str(notes), "--draft", "--prerelease")
-        release = api(release_path)
+        release = find_release(base, plan["tag"])
+    if release is None:
+        raise RuntimeError("The draft did not appear in the authenticated release list")
+    release_path = f"{base}/releases/{int(release['id'])}"
     if release["tag_name"] != plan["tag"] or not release["draft"]:
         raise ValueError("Expected a private draft for this version")
     if not check_tag(base, tag, source):

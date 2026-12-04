@@ -1,7 +1,7 @@
 # GitHub migration provenance
 
 GitHub is the primary home for source, player documentation, feedback and Windows test downloads.
-The migration preserves all 33 GitLab commits with their original commit IDs, authors, timestamps and trees.
+The migration preserves all 33 pre-migration GitLab commits with their original commit IDs, authors, timestamps and trees.
 All 360 distinct source blobs and the full reachable tree/parent graph are verified before import. No ROM,
 generated game code, extracted game data, player saves or compiled binaries are part of the source migration.
 
@@ -20,3 +20,7 @@ GitLab remains intact as historical context, including its draft merge request a
 request is not silently merged or deleted. GitHub uses a native playtest issue template and source-only Actions checks;
 its publishing helper is manual. There is no scheduled, push-triggered or tag-triggered release upload/publication.
 Each release needs the owner's explicit go-ahead, including a new draft upload. See [publishing releases](publishing-releases.md).
+
+The existing published `TestRelease1` is retained. Its `GoneQuackers-windows-x64.zip` download has been downloaded
+and verified against the exact tested v0.1.21 ZIP hash above. Its original tag is preserved; the release notes link
+to the correct `v0.1.21` source tag for rebuilding. Only the migration's empty temporary draft is removed.

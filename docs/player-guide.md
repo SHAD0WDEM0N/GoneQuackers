@@ -17,10 +17,9 @@ links to the repository, releases or issue tracker.
 
 ## 1. Get the Windows game package
 
-The current test package is **GoneQuackers-windows-x64-v0.1.21.zip**. Published builds appear under **Assets** on
-[GitHub Releases](https://github.com/SHAD0WDEM0N/GoneQuackers/releases). The first GitHub test release is being prepared
-as a draft and becomes downloadable publicly only after the maintainer publishes it. Until then, obtain the test ZIP
-directly from the maintainer. The automatic **Source code** ZIP/TAR contains source files, not the Windows game.
+Open the [v0.1.21 Windows test release](https://github.com/SHAD0WDEM0N/GoneQuackers/releases/tag/TestRelease1) and expand **Assets**.
+Download **GoneQuackers-windows-x64.zip**. The automatic **Source code** ZIP/TAR contains source files,
+not the Windows game. For source matching this Windows build, use the [v0.1.21 source tag](https://github.com/SHAD0WDEM0N/GoneQuackers/tree/v0.1.21).
 
 The project and player guide are public. A GitHub account is needed to submit an issue; it is not needed to download
 a published public release.
@@ -34,7 +33,7 @@ For the unchanged v0.1.21 ZIP, the optional SHA-256 download check is:
 Open PowerShell in the downloaded ZIP's folder to check your copy:
 
 ```powershell
-Get-FileHash '.\GoneQuackers-windows-x64-v0.1.21.zip' -Algorithm SHA256
+Get-FileHash '.\GoneQuackers-windows-x64.zip' -Algorithm SHA256
 ```
 
 ## 2. Extract and launch
@@ -165,7 +164,7 @@ leave incompatible DLLs or test files behind. Do not delete your data folder to 
 
 | Problem | What to try |
 | --- | --- |
-| No EXE in the download | Obtain the complete Windows game ZIP from the maintainer. The source-code archive is not the player package. |
+| No EXE in the download | Download the Windows ZIP from the release Assets. The source-code archive is not the player package. |
 | ROM not supported | Extract the archive first. Confirm it is your supported USA N64 dump, not another region/platform or a patched image. Renaming does not change its contents. |
 | EXE does nothing / missing DLL | Extract the full ZIP again into a new folder and keep the bundled DLLs/assets together. Check the logs below. Do not download replacement DLLs from third-party DLL sites. |
 | Missing Microsoft C++ runtime | The complete package includes it. Obtain a fresh complete copy; Microsoft's official [x64 Visual C++ Redistributable](https://aka.ms/vc14/vc_redist.x64.exe) is an additional repair option. |
