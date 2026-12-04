@@ -14,6 +14,12 @@ LLVM 22 or later must supply `clang-cl`, `clang` with the MIPS backend and `ld.l
 
 Use a short checkout path, such as `C:\src\gonequackers`, because nested dependencies contain long file paths. From the checkout's root:
 
+The custom launcher theme is distributed in the verified Windows player ZIP rather than tracked in Git. Before
+packaging a source build, copy `assets/launcher/theme.ogg` from the extracted
+[v0.1.21 player package](https://github.com/SHAD0WDEM0N/GoneQuackers/releases/tag/TestRelease1) into the same path in
+the checkout. Its required size/hash are pinned in `dependencies.lock.json`; `tools/package_windows.py` verifies
+them. This is a launcher asset, not data extracted from the N64 ROM. The font bootstrap downloads the other pinned fonts.
+
 ```powershell
 .\tools\GoneQuackersWindows.ps1 -RomPath 'D:\Games\Donald Duck - Goin Quackers.7z'
 ```

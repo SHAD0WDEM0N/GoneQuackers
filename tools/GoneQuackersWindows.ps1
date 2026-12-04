@@ -134,7 +134,7 @@ try {
     }
     $Commit = (& git rev-parse HEAD | Out-String).Trim()
     if ($LASTEXITCODE -ne 0) { throw "Could not record the source commit." }
-    "Source: $Commit`nRepository: https://gitlab.com/SHAD0WDEM0N/gonequackers`nBuilt with LLVM clang-cl for Windows x64.`n" |
+    "Source: $Commit`nRepository: https://github.com/SHAD0WDEM0N/GoneQuackers`nBuilt with LLVM clang-cl for Windows x64.`n" |
         Set-Content -LiteralPath (Join-Path $Stage "BUILD.txt") -Encoding UTF8
     $Zip = Join-Path $Out "GoneQuackers-windows-x64.zip"
     Push-Location $Out
