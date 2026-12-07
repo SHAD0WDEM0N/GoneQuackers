@@ -68,6 +68,13 @@ finding that explains the game's code goes here or beside that code.
   slots given the same name would be one note: the game itself asks "A game named AAA already exists
   on this Controller Pak. Do you want to overwrite it?", and YES replaces the other slot's save. That prompt is the
   game's own, as a console plays it, not the recompilation's; New Game's names default to AAA, BBB and CCC by slot.
+  Desktop builds install the optional `pak_io.hpp` callbacks through `save_protection.cpp`. `save_store.cpp` validates
+  the complete image before loading and replacing it, keeps ten valid snapshots, and holds an OS file lock
+  for the game session. A damaged existing file blocks loading instead of falling through to an empty formatted pak.
+  Game writes use a flushed temporary file and replace the destination without deleting it first. Allocation,
+  deletion and payload-write errors restore their prior in-memory image and return `PFS_ERR_INVALID` to the game.
+  Backups are made before a session, after two seconds of quiet writes and after clean shutdown. These boundaries
+  are disk operations, not proof that the game has committed a completed level. See `docs/save-protection.md`.
 - **ROM patches.** A mod's `patch.bps` replaces the stored ROM after the runtime has copied the MB after ROM 0x1000
   into memory and before the game starts. The game reads main and support out of ROM itself, and its music, sounds and
   levels as it plays, so a patch of those takes; the boot segment's (0x1000 to 0x1DDF0) doesn't, and no patch of code

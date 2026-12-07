@@ -3,7 +3,11 @@
 // extra executable, save copying, or in-process runtime reset is involved.
 // Preserve queued SDL device connections when installing the window input gate.
 // Menu-requested returns are logged separately from automatic session smoke checks.
+// The host validates/backups saves before a worker starts; live I/O belongs to that worker.
 #include "session_host.h"
+#include "save_protection.h"
+#include "librecomp/game.hpp"
+#include "recompui/recompui.h"
 #include <atomic>
 #include <mutex>
 #include <cstdio>
@@ -198,6 +202,11 @@ bool dq::session::busy(){return active.load();}
 const std::string& dq::session::game_mode(){return worker_game_mode;}
 void dq::session::register_frontend() {
     if(host_mode)recompui::register_game_launch_callback([](const std::u8string&,const std::string& mode) {
+        if(active.load())return;
+        auto error=dq::save_protection::prepare_launch();
+        if(!error.empty()) {
+            recompui::open_info_prompt("Save needs attention",error,"Back",[]{});return;
+        }
         bool expected=false;
         if(active.compare_exchange_strong(expected,true)) {
             std::lock_guard lock(request_mutex);requested_mode=mode;launch_pending=true;
@@ -291,7 +300,12 @@ void dq::session::tick() {
     }
     if(!game_process)return;
     if(smoke&&!smoke_resized&&GetTickCount64()-launched_at>5000) {
-        SetWindowPos(owner,nullptr,0,0,900,620,SWP_NOACTIVATE|SWP_NOZORDER);smoke_resized=true;
+        // The assertion measures client bounds, not the decorated outer window.
+        RECT bounds{0,0,900,620};
+        AdjustWindowRectEx(&bounds,static_cast<DWORD>(GetWindowLongPtrW(owner,GWL_STYLE)),FALSE,
+            static_cast<DWORD>(GetWindowLongPtrW(owner,GWL_EXSTYLE)));
+        SetWindowPos(owner,nullptr,0,0,bounds.right-bounds.left,bounds.bottom-bounds.top,
+            SWP_NOACTIVATE|SWP_NOZORDER);smoke_resized=true;
     }
     resize_viewport();
     if(smoke&&GetTickCount64()-launched_at>60000){smoke_failed=true;TerminateJobObject(game_job,2);}
@@ -382,7 +396,13 @@ bool dq::session::hosting(){return false;}
 bool dq::session::worker(){return false;}
 bool dq::session::busy(){return false;}
 const std::string& dq::session::game_mode(){return empty_mode;}
-void dq::session::register_frontend(){}
+void dq::session::register_frontend(){
+    recompui::register_game_launch_callback([](const std::u8string& game,const std::string& mode) {
+        auto error=dq::save_protection::prepare_launch();
+        if(!error.empty()){recompui::open_info_prompt("Save needs attention",error,"Back",[]{});return;}
+        recomp::start_game(game,mode);recompui::hide_all_contexts();
+    });
+}
 void dq::session::window_created(SDL_Window*){}
 void dq::session::tick(){}
 void dq::session::handle_input(){recompinput::handle_events();}

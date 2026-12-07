@@ -5,6 +5,7 @@
 // --startup-smoke measures a real launcher frame and exits without starting a game.
 // --controller-check exercises SDL's virtual pad through real event/profile mappings.
 // --controller-menu-check drives the complete native menu/session flow in marked QA folders.
+// Save protection preserves validated pak snapshots and reports completed disk writes.
 // The natives the patches call are recomp_api.cpp, the settings config.cpp.
 
 #include <cstdio>
@@ -63,6 +64,7 @@ extern char** environ;
 
 #include "ddgq.h"
 #include "session_host.h"
+#include "save_protection.h"
 #include "launcher_audio.h"
 #include "game_qa.h"
 #include "graphics_qa.h"
@@ -86,7 +88,7 @@ extern char** environ;
 #include "window_icon_bmp.h"
 #endif
 
-const std::string version_string = "0.1.21";
+const std::string version_string = "0.1.22";
 
 template<typename... Ts>
 void exit_error(const char* str, Ts ...args) {
@@ -610,6 +612,12 @@ void on_launcher_update(recompui::LauncherMenu*) {
         fprintf(stderr, "--boot: no valid stored ROM, staying in the launcher\n");
         return;
     }
+    auto save_error=dq::save_protection::prepare_launch();
+    if(!save_error.empty()) {
+        fprintf(stderr,"SAVE_PROTECTION_BLOCKED %s\n",save_error.c_str());
+        recompui::open_info_prompt("Save needs attention",save_error,"Back",[]{});
+        return;
+    }
     recomp::start_game(game_id, dq::session::game_mode());
     recompui::hide_all_contexts();
 }
@@ -790,6 +798,7 @@ int main(int argc, char** argv) {
     recompui::register_extra_font("launcher/JetBrainsMono.ttf");
 
     recomp::register_config_path(recompui::file::get_app_folder_path());
+    dq::save_protection::initialize();
 
     for (const auto& game : supported_games) {
         recomp::register_game(game);
@@ -867,7 +876,11 @@ int main(int argc, char** argv) {
 
     recompui::register_launcher_init_callback(on_launcher_init);
     recompui::register_launcher_update_callback(on_launcher_update);
-    if(dq::menu_qa::enabled)recompui::register_ui_update_callback(dq::menu_qa::observe);
+    recompui::register_ui_update_callback([] {
+        dq::save_protection::update();
+        dq::save_protection::update_feedback_ui();
+        dq::menu_qa::observe();
+    });
 
     recomp::rsp::callbacks_t rsp_callbacks{
         .get_rsp_microcode = get_rsp_microcode,
@@ -959,6 +972,7 @@ int main(int argc, char** argv) {
     cfg.error_handling_callbacks = error_handling_callbacks;
     cfg.threads_callbacks = { .get_game_thread_name = game_thread_name };
     recomp::start(cfg);
+    dq::save_protection::finish();
     dq::launcher_audio::shutdown();
 
 #ifndef __EMSCRIPTEN__

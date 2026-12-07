@@ -2,6 +2,7 @@
 // Opt-in integration regression for the real SDL -> RmlUi -> session flow.
 // Each embedded process owns a virtual pad. Only an explicitly marked portable
 // QA folder is accepted; normal builds never attach or drive a test controller.
+// Backup navigation exercises safe focus, creation, restore cancellation and Back.
 #include "recompui/recompui.h"
 #include "recompui/config.h"
 #include "recompinput/profiles.h"
@@ -30,6 +31,14 @@ struct Step { const char* label; std::function<bool()> ready; int button; };
 inline std::vector<Step> steps;
 inline double rumble_before=0;
 inline bool initialized=false;
+inline size_t recovery_before=0;
+inline size_t recovery_copies() {
+    const std::filesystem::path folder="saves/backups/controllerpak_1/replaced";
+    size_t count=0;
+    if(std::filesystem::is_directory(folder))
+        for(const auto& file:std::filesystem::directory_iterator(folder))if(file.is_regular_file())++count;
+    return count;
+}
 inline void fail(const char* message) {
     if(result.exchange(1)==0)std::fprintf(stderr,"MENU_CHECK_FAIL phase=%zu %s\n",phase,message);
     ultramodern::quit();
@@ -94,6 +103,7 @@ inline void setup_steps() {
         return;
     }
     rumble_before=rumble();
+    recovery_before=recovery_copies();
     add("title default focus",[]{return focus("launcher-continue");},U);
     add("Up reaches title duck",[]{return focus("launcher-duck");},A);
     add("duck activation keeps title focus",[]{return focus("launcher-duck");},U);
@@ -130,7 +140,18 @@ inline void setup_steps() {
     add("main page settings focus restored",[]{return focus("launcher-settings");},-2);
     add("mouse motion retakes hints",[]{return !get_cont_active()&&get_cursor_visible();},-3);
     add("keyboard navigates without a switch",[]{return !get_cont_active()&&focus("launcher-mods");},D);
-    add("controller retakes navigation",[]{return get_cont_active()&&focus("launcher-quit");},A);
+    add("controller reaches save backups",[]{return get_cont_active()&&focus("launcher-saves");},A);
+    add("save manager defaults to Back",[]{return focus("save-back");},U);
+    add("backup current profiles is reachable",[]{return focus("save-create");},A);
+    add("manual backup keeps selection",[]{return focus("save-create");},U);
+    add("restore selected backup is reachable",[]{return focus("save-restore");},A);
+    add("restore confirmation defaults to Back",[]{return is_prompt_open()&&focus("prompt-cancel");},A);
+    add("restore cancellation retains manager",[]{return !is_prompt_open()&&focus("save-restore");},A);
+    add("restore confirmation reopens safely",[]{return is_prompt_open()&&focus("prompt-cancel");},L);
+    add("explicit restore selected",[]{return focus("prompt-confirm");},A);
+    add("restore preserves displaced pak",[]{return !is_prompt_open()&&focus("save-restore")&&recovery_copies()==recovery_before+1;},B);
+    add("B returns from backups in one press",[]{return focus("launcher-saves");},D);
+    add("controller reaches Quit",[]{return get_cont_active()&&focus("launcher-quit");},A);
     add("Quit defaults to Back",[]{return is_prompt_open()&&focus("prompt-cancel");},A);
     add("A on Back keeps launcher open",[]{return !is_prompt_open()&&focus("launcher-quit");},D);
     add("main navigation wraps to Play",[]{return focus("launcher-play");},A);

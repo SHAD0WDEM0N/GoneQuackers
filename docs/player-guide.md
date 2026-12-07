@@ -143,6 +143,16 @@ including the duck's quack. **Animation** switches the background between moving
 Use the original game's profile and save/load menus. The recomp stores a Controller Pak image for those saves;
 this is not an emulator save-state interface. Let a save finish and exit normally before backing up files.
 
+Desktop builds **0.1.22 and later** add **Save Backups** to the launcher's main menu. This page shows the profile
+names in the current save and up to ten automatic backups. Use Previous/Next Backup to select a snapshot, then
+Restore Selected Backup. The confirmation defaults to Back. Restoring rolls back **all profiles together**, and
+preserves the displaced file separately. Saves cannot be managed while a game session is running.
+
+Backups are taken before a session and after save writes settle. **Saving… / Saved to disk** indicates disk writes;
+it does not create extra in-game checkpoints. Continue using the game's save points and normal Load Game menu.
+Profile creation, naming and deletion remain in the original menus. See [save protection](save-protection.md) for
+recovery details. The published 0.1.21 test release predates these backup features.
+
 Normally, Windows keeps the imported ROM, configuration and saves under:
 
 ```text

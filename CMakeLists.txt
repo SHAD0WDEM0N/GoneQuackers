@@ -1,5 +1,6 @@
 # Donald Duck: Goin' Quackers Recompiled: the recompiled game (RecompiledFuncs/, from tools/recompile.sh), the patches
-# over it (patches/, PatchesLib), and RecompFrontend's launcher and menus on RT64. The desktop program, and with
+# over it (patches/, PatchesLib), and RecompFrontend's launcher and menus on RT64. Save protection owns desktop pak I/O.
+# The desktop program, and with
 # Emscripten (emcmake cmake; tools/build_web.sh) the page, GoinQuackersRecompiled.html, through
 # lib/N64Recomp-browser/frontend (docs/web.md).
 cmake_minimum_required(VERSION 3.20)
@@ -227,6 +228,10 @@ target_sources(GoinQuackersRecompiled PRIVATE
     ${CMAKE_SOURCE_DIR}/src/game/transition.cpp
     ${CMAKE_SOURCE_DIR}/src/game/widescreen.cpp
 )
+if (NOT EMSCRIPTEN)
+    target_sources(GoinQuackersRecompiled PRIVATE
+        src/main/save_store.cpp src/main/save_protection.cpp src/main/save_feedback.cpp)
+endif()
 if (DQ_PATCHES)
     target_sources(GoinQuackersRecompiled PRIVATE ${CMAKE_SOURCE_DIR}/src/main/register_patches.cpp)
     # register_patches.cpp includes the patches' section table, which the command above writes in the middle of a

@@ -1,0 +1,146 @@
+--- a/librecomp/src/pak.cpp
++++ b/librecomp/src/pak.cpp
+@@ -24,6 +24,7 @@
+ // out on the first change, and a file of more banks (an emulator's larger pak) has its files moved to one bank when
+ // the game initializes it, if they fit. Each write is whole: to <file>.tmp, renamed over the file, and a file that is
+ // a symlink, as when saves are shared through a synced folder, has the file it points at replaced and stays a link.
++// An optional application policy validates reads and owns writes/backups; failed writes report PFS_ERR_INVALID.
+ 
+ #include <array>
+ #include <cstdio>
+@@ -36,8 +37,14 @@
+ #include <vector>
+ 
+ #include "recomp.h"
++#include "librecomp/pak_io.hpp"
++#include <stdexcept>
+ #include "librecomp/game.hpp"
+ #include "ultramodern/ultramodern.hpp"
++
++// Optional application policy; installed before the runtime starts its threads.
++static recomp::PakIoCallbacks pak_io_callbacks{};
++void recomp::set_pak_io_callbacks(PakIoCallbacks callbacks) { pak_io_callbacks = callbacks; }
+ 
+ namespace {
+ 
+@@ -264,12 +271,15 @@
+     return {};
+ }
+ 
+-void save(int port) {
++bool save(int port) {
+     const Pak& pak = paks[port];
+-    std::string error = replace_file(pak_path(port), pak.data.data(), pak.data.size());
++    std::string error = pak_io_callbacks.write
++        ? pak_io_callbacks.write(pak_path(port), pak.data.data(), pak.data.size())
++        : replace_file(pak_path(port), pak.data.data(), pak.data.size());
+     if (!error.empty()) {
+         fprintf(stderr, "[pak] %s\n", error.c_str());
+     }
++    return error.empty();
+ }
+ 
+ Pak& get_pak(int port) {
+@@ -277,6 +287,10 @@
+     if (!pak.loaded) {
+         std::error_code ec;
+         std::filesystem::path path = pak_path(port);
++        if (pak_io_callbacks.before_load) {
++            auto error = pak_io_callbacks.before_load(path);
++            if (!error.empty()) throw std::runtime_error(error);
++        }
+         uintmax_t size = std::filesystem::file_size(path, ec);
+         bool good = false;
+         if (!ec && size >= bank_size && size <= max_banks * bank_size && size % bank_size == 0) {
+@@ -287,6 +301,8 @@
+             good = file.good() && pak.data[id_offset + 0x1A] == pak.banks;
+         }
+         if (!good) {
++            if (pak_io_callbacks.before_load && std::filesystem::exists(path))
++                throw std::runtime_error("Could not load the existing save; refusing to replace it with an empty pak.");
+             format(pak, port, 1);
+         }
+         pak.loaded = true;
+@@ -340,10 +356,11 @@
+     Pak& pak = get_pak(channel);
+ 
+     if (pak.banks != 1) {
++        auto previous = pak;
+         int from = pak.banks;
+         if (resize(pak, channel, 1)) {
+             fprintf(stderr, "[pak] port %d: %d banks -> 1\n", channel + 1, from);
+-            save(channel);
++            if (!save(channel)) { pak = std::move(previous); ctx->r2 = PFS_ERR_INVALID; return; }
+         }
+         else {
+             fprintf(stderr, "[pak] port %d: its files don't fit in 1 bank, keeping %d\n", channel + 1, from);
+@@ -490,6 +507,7 @@
+         ctx->r2 = PFS_DIR_FULL;
+         return;
+     }
++    auto previous_data = pak.data;
+     std::vector<Page> pages = allocate_pages(pak, (int)((size + page_size - 1) / page_size));
+     if (pages.empty()) {
+         ctx->r2 = PFS_DATA_FULL;
+@@ -505,7 +523,7 @@
+     read_guest(rdram, ext_name, n + 0x0C, 4);
+     read_guest(rdram, game_name, n + 0x10, 16);
+ 
+-    save(port);
++    if (!save(port)) { pak.data = std::move(previous_data); ctx->r2 = PFS_ERR_INVALID; return; }
+     MEM_W(0, file_no) = slot;
+     ctx->r2 = 0;
+ }
+@@ -526,13 +544,14 @@
+         return;
+     }
+ 
++    auto previous_data = pak.data;
+     for (Page page : file_pages(pak, note_start(pak, found))) {
+         set_inode(pak, page, inode_free);
+     }
+     update_inode_checksums(pak);
+     std::memset(note(pak, found), 0, note_size);
+ 
+-    save(port);
++    if (!save(port)) { pak.data = std::move(previous_data); ctx->r2 = PFS_ERR_INVALID; return; }
+     ctx->r2 = 0;
+ }
+ 
+@@ -564,6 +583,7 @@
+         return;
+     }
+ 
++    auto previous_data = write ? pak.data : std::vector<uint8_t>{};
+     for (int i = 0; i < size; i++) {
+         size_t file_pos = (size_t)offset + i;
+         uint8_t& byte = pak.data[page_offset(pages[file_pos / page_size]) + file_pos % page_size];
+@@ -575,8 +595,6 @@
+         }
+     }
+ 
+-    if (write) {
+-        save(port);
+-    }
+-    ctx->r2 = 0;
+-}
++    if (write && !save(port)) { pak.data = std::move(previous_data); ctx->r2 = PFS_ERR_INVALID; return; }
++    ctx->r2 = 0;
++}
+--- /dev/null
++++ b/librecomp/include/librecomp/pak_io.hpp
+@@ -0,0 +1,14 @@
++// Optional disk policy for file-backed Controller Paks. Register before starting
++// runtime threads. Errors block loading/writing instead of reporting success.
++#pragma once
++#include <cstddef>
++#include <cstdint>
++#include <filesystem>
++#include <string>
++namespace recomp {
++struct PakIoCallbacks {
++    std::string (*before_load)(const std::filesystem::path&) = nullptr;
++    std::string (*write)(const std::filesystem::path&, const uint8_t*, size_t) = nullptr;
++};
++void set_pak_io_callbacks(PakIoCallbacks callbacks);
++}

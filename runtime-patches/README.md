@@ -14,6 +14,9 @@ file per submodule, `<submodule>-<n>-<what>.patch`, numbered after that submodul
   stored-ROM write reports an import error.
 - `N64ModernRuntime-3-idle-launcher-rendering.patch`: suspends dummy launcher VI workloads and presents while
   an external game session owns the viewport, retaining the host's renderer/window for immediate return.
+- `N64ModernRuntime-4-pak-save-policy.patch`: optional application callbacks validate existing paks before loading
+  and own durable writes/backups. Failed writes reach the game as errors and restore the previous in-memory pak
+  for allocation, deletion and payload writes. Applications without callbacks keep the original file policy.
 - `RecompFrontend-1-rom-import-guidance.patch`: import errors distinguish an archive that needs extraction from an
   unsupported or modified ROM revision. A padded copy of the supported USA image is normalized by the runtime.
 - `RecompFrontend-2-return-to-launcher.patch`: adds an optional application return callback and changes only the
