@@ -1,6 +1,6 @@
 # Donald Duck: Goin' Quackers Recompiled: the recompiled game (RecompiledFuncs/, from tools/recompile.sh), the patches
 # over it (patches/, PatchesLib), and RecompFrontend's launcher and menus on RT64. Save protection owns desktop pak I/O.
-# The desktop program, and with
+# Desktop updates use a verified file transaction and a copied Windows helper. With
 # Emscripten (emcmake cmake; tools/build_web.sh) the page, GoinQuackersRecompiled.html, through
 # lib/N64Recomp-browser/frontend (docs/web.md).
 cmake_minimum_required(VERSION 3.20)
@@ -231,6 +231,11 @@ target_sources(GoinQuackersRecompiled PRIVATE
 if (NOT EMSCRIPTEN)
     target_sources(GoinQuackersRecompiled PRIVATE
         src/main/save_store.cpp src/main/save_protection.cpp src/main/save_feedback.cpp)
+endif()
+if (WIN32)
+    target_sources(GoinQuackersRecompiled PRIVATE src/main/update_transaction.cpp
+        src/main/update_package.cpp src/main/launcher_updates.cpp)
+    target_link_libraries(GoinQuackersRecompiled PRIVATE bcrypt winhttp)
 endif()
 if (DQ_PATCHES)
     target_sources(GoinQuackersRecompiled PRIVATE ${CMAKE_SOURCE_DIR}/src/main/register_patches.cpp)

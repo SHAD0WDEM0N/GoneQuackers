@@ -4,6 +4,7 @@ The packager checks x64 PE headers, uses an explicit file allowlist and creates 
 atomic zip with file hashes and source provenance. Theme/fonts are checked
 against their asset lock entries. Player packages omit debug/test files;
 --include-diagnostics restores support tools and symbols. It does not launch the game.
+The update schema/version bind future in-place updates to this source's game version.
 """
 from __future__ import annotations
 
@@ -119,6 +120,9 @@ def main() -> int:
         "source_tree_dirty": bool(git_output("status", "--porcelain", "--untracked-files=no", "--ignore-submodules=all")),
         "published_source_commit": args.source_ref.lower() if args.source_ref else None,
         "target": "windows-x86_64-msvc",
+        "version": re.search(r'const std::string version_string = "([^"]+)"',
+                             (ROOT / "src/main/main.cpp").read_text()).group(1),
+        "update_schema": 1,
         "msvc_runtime_included": bool(args.redist_dir),
         "files_sha256": hashes,
         "verification": "Packaged after compilation; see the build report for execution and gameplay evidence.",
@@ -129,7 +133,9 @@ def main() -> int:
         "The ROM is supplied separately and is never included in this package.\n"
         "See licenses/ for source licensing and attribution.\n"
         "Session logs are in %LOCALAPPDATA%\\GoinQuackersRecompiled\\logs (or logs/ in portable mode).\n"
-        "Use a fresh extracted folder when updating; this package never deletes old files or player saves.\n"
+        "Use Updates in the launcher for future published Windows builds, or extract a complete ZIP into a fresh folder.\n"
+        "Saves/settings normally stay in %LOCALAPPDATA%\\GoinQuackersRecompiled when replacing application files.\n"
+        "Portable mode uses portable.txt beside the EXE; saves/ then stays beside it. Import/Export Saves transfers all profiles in one .mpk file.\n"
     )
     if not args.redist_dir:
         instructions += "Install Microsoft's x64 Visual C++ Redistributable before running the application.\n"

@@ -4,10 +4,12 @@
 // The duck click plays its original call without the generic confirmation tone.
 // Explicit directional paths and live profile hints keep every action usable with a pad.
 // Save Backups manages complete pak snapshots while no worker is running.
+// Import/export transfers profiles; the Windows Updates page is explicitly invoked.
 #include "ddgq.h"
 #include "startup_trace.h"
 #include "session_host.h"
 #include "save_protection.h"
+#include "launcher_updates.h"
 #include "librecomp/game.hpp"
 #include "recompui/recompui.h"
 #include "recompui/config.h"
@@ -23,8 +25,17 @@
 #include <array>
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
+#ifndef __EMSCRIPTEN__
+#include "nfd.h"
+#endif
 #ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <Windows.h>
 #include "SDL.h"
+#include <shellapi.h>
 #else
 #include "SDL2/SDL.h"
 #endif
@@ -51,8 +62,14 @@ Element *small_logo{}, *game_name{};
 Svg *emblem{}, *halo{};
 bool title_page = true;
 bool saves_page = false;
+bool updates_page = false;
+Element* updates_layer{};
+GameOption *updates_button{}, *updates_check{}, *updates_action{}, *updates_cancel{}, *updates_back{};
+Label* updates_details{};
+void show_updates(bool show);
 Element* saves_layer{};
 GameOption *saves_button{}, *backup_previous{}, *backup_next{}, *backup_restore{}, *backup_create{}, *backup_back{};
+GameOption *save_import{}, *save_export{}, *save_folder{};
 Label *backup_details{};
 std::vector<dq::saves::Backup> backup_list;
 size_t backup_index=0;
@@ -127,6 +144,10 @@ class NavigationRoot final : public Element {
     void process_event(const Event& event) override {
         if (event.type != EventType::MenuAction) return;
         auto action = std::get<EventMenuAction>(event.variant).action;
+        if(updates_page) {
+            if(action==MenuAction::Back||action==MenuAction::Toggle)show_updates(false);
+            return;
+        }
         if(saves_page) {
             if(action==MenuAction::Back||action==MenuAction::Toggle)show_saves(false);
             return;
@@ -181,7 +202,8 @@ void refresh_saves(bool reload=true) {
     if(reload)backup_list=dq::save_protection::backups();
     if(backup_index>=backup_list.size())backup_index=0;
     auto current=dq::save_protection::current();
-    std::string text="CURRENT PROFILES\n"+(current.error.empty()?profiles_text(current.profiles):current.error);
+    std::string text=std::filesystem::exists("portable.txt")?"Storage: Portable folder (beside the EXE)":"Storage: Application data (kept between builds)";
+    text+="\n\nCURRENT PROFILES\n"+(current.error.empty()?profiles_text(current.profiles):current.error);
     text+="\n\n";
     if(backup_list.empty())text+="No backups yet. Create a profile inside the game first.";
     else {
@@ -196,6 +218,8 @@ void refresh_saves(bool reload=true) {
     backup_next->set_enabled(!busy&&backup_list.size()>1);
     backup_restore->set_enabled(!busy&&!backup_list.empty());
     backup_create->set_enabled(!busy&&current.error.empty()&&!current.profiles.empty());
+    save_export->set_enabled(!busy&&current.error.empty()&&!current.profiles.empty());
+    save_import->set_enabled(!busy);
 }
 void show_saves(bool show) {
     if(show&&dq::session::busy())return;
@@ -209,6 +233,70 @@ void show_saves(bool show) {
     }
     focus_delay=2;get_current_context().set_autofocus_element(pending_focus);
 }
+void show_updates(bool show) {
+    if(show&&dq::session::busy())return;
+    updates_page=show;motion_button->set_enabled(!show);sound_button->set_enabled(!show);
+    if(show) {
+        info_layer->display_hide();game_options->display_hide();updates_layer->display_show();pending_focus=updates_back;
+    }else {
+        updates_layer->display_hide();info_layer->display_show();game_options->display_show();pending_focus=updates_button;
+    }
+    focus_delay=2;get_current_context().set_autofocus_element(pending_focus);
+}
+#ifndef __EMSCRIPTEN__
+std::filesystem::path save_dialog(bool exporting) {
+    // Marked integration tests exercise actions without opening an OS file picker.
+    const char* flag=std::getenv("GQ_CONTROLLER_MENU_CHECK");
+    if(flag&&std::string(flag)=="1") {
+        std::ifstream marker("qa-only.txt");std::string text;std::getline(marker,text);
+        if(text!="GQ_CONTROLLER_MENU_TEST"||!std::filesystem::is_regular_file("portable.txt"))throw std::runtime_error("Invalid save-transfer QA folder.");
+        return std::filesystem::current_path()/"qa-export.mpk";
+    }
+    nfdu8char_t* path=nullptr;nfdu8filteritem_t filter={"GoneQuackers saves","mpk"};
+    auto result=exporting?NFD_SaveDialogU8(&path,&filter,1,nullptr,"GoneQuackers-saves.mpk"):
+        NFD_OpenDialogU8(&path,&filter,1,nullptr);
+    if(result==NFD_CANCEL)return {};
+    if(result!=NFD_OKAY)throw std::runtime_error("The save file picker could not open.");
+    auto chosen=std::filesystem::u8path(path);NFD_FreePathU8(path);return chosen;
+}
+void import_saves() {
+    if(dq::session::busy())return;
+    try {
+        auto path=save_dialog(false);if(path.empty())return;
+        auto size=std::filesystem::file_size(path);
+        if(!size||size>62*32768)throw std::runtime_error("Choose a valid Controller Pak .mpk save file.");
+        std::vector<uint8_t> data(size);std::ifstream file(path,std::ios::binary);
+        if(!file.read(reinterpret_cast<char*>(data.data()),size))throw std::runtime_error("Could not read the selected save.");
+        auto info=dq::saves::inspect(data);if(!info.error.empty())throw std::runtime_error(info.error);
+        open_choice_prompt("Import these saves?","Replace all current profiles with "+profiles_text(info.profiles)+"? The current save is preserved as a recovery copy.","Import","Back",[data=std::move(data)] {
+            if(dq::session::busy())return;auto error=dq::save_protection::import_data(data);
+            backup_notice=error.empty()?"Profiles imported. Start Game and choose Load Game.":error;refresh_saves();
+        },[]{},ButtonStyle::Danger,ButtonStyle::Success,true);
+    }catch(const std::exception& error){backup_notice=error.what();refresh_saves(false);}
+}
+void export_saves() {
+    if(dq::session::busy())return;
+    try {
+        auto path=save_dialog(true);if(path.empty())return;
+        auto extension=path.extension().string();for(auto& c:extension)c=static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        if(extension!=".mpk")path+=".mpk";
+        auto error=dq::save_protection::export_file(path);
+        backup_notice=error.empty()?"All profiles exported. Import this .mpk file on another installation or PC.":error;refresh_saves(false);
+    }catch(const std::exception& error){backup_notice=error.what();refresh_saves(false);}
+}
+void open_saves_folder() {
+    try {
+        auto folder=recomp::get_config_path()/"saves";std::filesystem::create_directories(folder);
+#ifdef _WIN32
+        if(reinterpret_cast<intptr_t>(ShellExecuteW(nullptr,L"open",folder.c_str(),nullptr,nullptr,SW_SHOWNORMAL))<=32)
+            throw std::runtime_error("Could not open the saves folder.");
+#else
+        auto path=folder.u8string();std::string uri="file://"+std::string(reinterpret_cast<const char*>(path.data()),path.size());
+        if(SDL_OpenURL(uri.c_str()))throw std::runtime_error("Could not open the saves folder.");
+#endif
+    }catch(const std::exception& error){backup_notice=error.what();refresh_saves(false);}
+}
+#endif
 void resize_layout(int width, int height) {
     if(width<=0 || height<=0)return;
     const float logical=1080.f*width/height;
@@ -234,22 +322,22 @@ void resize_layout(int width, int height) {
         profile->set_left(50,Unit::Percent);profile->set_translate_2D(-50,0,Unit::Percent);
         profile->set_top(390);profile->set_width(std::min(720.f,logical*.88f));profile->set_height(112);
         profile->set_font_size(18);profile->set_line_height(26);profile->set_padding(16);
-        game_options->set_left(10,Unit::Percent);game_options->set_width(80,Unit::Percent);game_options->set_top(490);game_options->set_gap(12);
+        game_options->set_left(10,Unit::Percent);game_options->set_width(80,Unit::Percent);game_options->set_top(445);game_options->set_gap(10);
         footer->set_font_size(18);previous_hint.clear();
     } else {
         small_logo->set_left(7,Unit::Percent);small_logo->set_top(230);small_logo->set_width(650);small_logo->set_height(277);small_logo->unset_transform();
         game_name->set_left(9,Unit::Percent);game_name->set_top(525);game_name->set_width(600);game_name->unset_transform();game_name->set_text_align(TextAlign::Left);game_name->set_font_size(22);
         profile->set_left(9,Unit::Percent);profile->unset_transform();profile->set_top(590);profile->set_width(600);profile->set_height(225);
         profile->set_font_size(24);profile->set_line_height(40);profile->set_padding(25);
-        game_options->set_left(55,Unit::Percent);game_options->set_width(37,Unit::Percent);game_options->set_top(280);game_options->set_gap(20);
+        game_options->set_left(55,Unit::Percent);game_options->set_width(37,Unit::Percent);game_options->set_top(240);game_options->set_gap(14);
         footer->set_font_size(22);previous_hint.clear();
     }
     auto& buttons=game_options->get_options();
     for(size_t i=0;i<buttons.size();++i) {
-        buttons[i]->set_height(compact_layout?84:108);buttons[i]->set_padding(compact_layout?8:22);
-        buttons[i]->get_label()->set_font_size(compact_layout?32:42);
+        buttons[i]->set_height(compact_layout?80:98);buttons[i]->set_padding(compact_layout?8:18);
+        buttons[i]->get_label()->set_font_size(compact_layout?30:38);
         buttons[i]->get_label()->set_margin_top(compact_layout?-17:-21);
-        annotations[i].caption->set_left(compact_layout?12:22);annotations[i].caption->set_top(compact_layout?55:70);
+        annotations[i].caption->set_left(compact_layout?12:18);annotations[i].caption->set_top(compact_layout?52:64);
         annotations[i].caption->set_font_size(compact_layout?16:18);
         annotations[i].badge->set_font_size(compact_layout?14:16);
     }
@@ -361,13 +449,21 @@ void dq::init_launcher(recompui::LauncherMenu* menu, bool menu_page) {
     auto* settings=game_options->add_settings_option("RECOMP SETTINGS");style_button(settings);annotate(context,settings,"Graphics, controls, audio & launcher","CONFIG");
 #ifndef __EMSCRIPTEN__
     auto* mods=game_options->add_mods_option("MODS & EXTRAS");style_button(mods);annotate(context,mods,"Manage installed game mods","MODS");
-    saves_button=game_options->add_option("SAVE BACKUPS",[]{show_saves(true);});
-    style_button(saves_button);annotate(context,saves_button,"Profiles, backup history & recovery","SAVES");
+    saves_button=game_options->add_option("SAVES & BACKUPS",[]{show_saves(true);});
+    style_button(saves_button);annotate(context,saves_button,"Import, export, backup history & recovery","SAVES");
+#ifdef _WIN32
+    updates_button=game_options->add_option("UPDATES",[]{show_updates(true);});style_button(updates_button);
+    annotate(context,updates_button,"Check, download & update this installation","UPDATE");
+#endif
     auto* quit=game_options->add_option("QUIT TO DESKTOP",[]{
         open_choice_prompt("Quit to desktop?","Close GoneQuackers?","Quit","Back",[]{ultramodern::quit();},[]{},ButtonStyle::Danger,ButtonStyle::Success,true);
     });style_button(quit);annotate(context,quit,"Close GoneQuackers","EXIT");
 #endif
-    const char* ids[]={"launcher-play","launcher-settings","launcher-mods","launcher-saves","launcher-quit"};
+    const char* ids[]={"launcher-play","launcher-settings","launcher-mods","launcher-saves",
+#ifdef _WIN32
+        "launcher-updates",
+#endif
+        "launcher-quit"};
     auto& options=game_options->get_options();
     for(size_t i=0;i<options.size();++i) {
         options[i]->set_navigation_name(ids[i]);
@@ -378,14 +474,13 @@ void dq::init_launcher(recompui::LauncherMenu* menu, bool menu_page) {
 #ifndef __EMSCRIPTEN__
     saves_layer=context.create_element<Element>(root);place(saves_layer,5,150,90,760);saves_layer->set_left(5,Unit::Percent);saves_layer->set_width(90,Unit::Percent);
     saves_layer->set_background_color({5,13,39,250});saves_layer->set_border_color(line);saves_layer->set_border_width(2);saves_layer->set_border_radius(24);
-    auto* save_title=label(context,saves_layer,"SAVE BACKUPS",64,gold,comic_font);place(save_title,32,22,85,80);save_title->set_width(85,Unit::Percent);
-    backup_details=label(context,saves_layer,"",24,white,mono_font);place(backup_details,32,115,90,335);backup_details->set_width(90,Unit::Percent);
-    backup_details->set_white_space(WhiteSpace::Preline);backup_details->set_line_height(34);
-    auto* actions=context.create_element<Element>(saves_layer);place(actions,4,480,92,240);actions->set_left(4,Unit::Percent);actions->set_width(92,Unit::Percent);
-    actions->set_display(Display::Flex);actions->set_flex_direction(FlexDirection::Column);actions->set_gap(8);
+    auto* save_title=label(context,saves_layer,"PLAYER SAVES",64,gold,comic_font);place(save_title,32,22,85,80);save_title->set_width(85,Unit::Percent);
+    backup_details=label(context,saves_layer,"",20,white,mono_font);place(backup_details,32,115,90,295);backup_details->set_width(90,Unit::Percent);
+    backup_details->set_white_space(WhiteSpace::Preline);backup_details->set_line_height(28);backup_details->set_overflow_y(Overflow::Auto);
+    auto* actions=context.create_element<Element>(saves_layer);place(actions,4,430,92,295);actions->set_left(4,Unit::Percent);actions->set_width(92,Unit::Percent);
     auto make_save_action=[&](const char* text,const char* id,std::function<void()> callback) {
         auto* button=context.create_element<GameOption>(actions,text,callback,GameOptionsMenuLayout::Center);
-        style_button(button,false,true);button->set_navigation_name(id);button->set_height(44);return button;
+        style_button(button,false,true);button->set_navigation_name(id);return button;
     };
     backup_previous=make_save_action("PREVIOUS BACKUP","save-previous",[]{
         if(backup_list.empty())return;backup_index=(backup_index+backup_list.size()-1)%backup_list.size();refresh_saves(false);
@@ -406,17 +501,57 @@ void dq::init_launcher(recompui::LauncherMenu* menu, bool menu_page) {
         if(dq::session::busy())return;auto error=dq::save_protection::backup_now();
         backup_notice=error.empty()?"Current profiles are backed up. Identical saves share one snapshot.":error;refresh_saves();
     });
+    save_import=make_save_action("IMPORT SAVES","save-import",import_saves);
+    save_export=make_save_action("EXPORT SAVES","save-export",export_saves);
+    save_folder=make_save_action("OPEN SAVES FOLDER","save-folder",open_saves_folder);
     backup_back=make_save_action("BACK TO MENU","save-back",[]{show_saves(false);});
-    std::array<GameOption*,5> save_actions={backup_previous,backup_next,backup_restore,backup_create,backup_back};
+    std::array<GameOption*,8> save_actions={backup_previous,backup_next,backup_restore,backup_create,save_import,save_export,save_folder,backup_back};
     actions->set_as_navigation_container(NavigationType::Vertical);actions->set_nav_wrapping(true);
     for(size_t i=0;i<save_actions.size();i++) {
-        save_actions[i]->set_nav_manual(NavDirection::Up,save_actions[(i+4)%5]->get_id());
-        save_actions[i]->set_nav_manual(NavDirection::Down,save_actions[(i+1)%5]->get_id());
-        save_actions[i]->set_nav_manual(NavDirection::Left,save_actions[i]->get_id());
-        save_actions[i]->set_nav_manual(NavDirection::Right,save_actions[i]->get_id());
+        place(save_actions[i],i%2?51:0,static_cast<float>(i/2)*70,49,58);save_actions[i]->set_left(i%2?51:0,Unit::Percent);save_actions[i]->set_width(49,Unit::Percent);
+        save_actions[i]->set_nav_manual(NavDirection::Up,save_actions[(i+6)%8]->get_id());
+        save_actions[i]->set_nav_manual(NavDirection::Down,save_actions[(i+2)%8]->get_id());
+        save_actions[i]->set_nav_manual(NavDirection::Left,save_actions[i^1]->get_id());
+        save_actions[i]->set_nav_manual(NavDirection::Right,save_actions[i^1]->get_id());
     }
     saves_layer->display_hide();
     dq::save_protection::init_feedback_ui();
+#endif
+#ifdef _WIN32
+    updates_layer=context.create_element<Element>(root);place(updates_layer,5,150,90,760);updates_layer->set_left(5,Unit::Percent);updates_layer->set_width(90,Unit::Percent);
+    updates_layer->set_background_color({5,13,39,250});updates_layer->set_border_color(line);updates_layer->set_border_width(2);updates_layer->set_border_radius(24);
+    auto* update_title=label(context,updates_layer,"UPDATES",64,gold,comic_font);place(update_title,32,22,85,80);update_title->set_width(85,Unit::Percent);
+    updates_details=label(context,updates_layer,"",24,white,body_font);place(updates_details,32,125,90,300);updates_details->set_width(90,Unit::Percent);updates_details->set_white_space(WhiteSpace::Preline);updates_details->set_line_height(32);
+    updates_details->set_overflow_y(Overflow::Auto);updates_details->set_pointer_events(PointerEvents::Auto);
+    auto* update_actions=context.create_element<Element>(updates_layer);place(update_actions,4,450,92,280);update_actions->set_left(4,Unit::Percent);update_actions->set_width(92,Unit::Percent);
+    update_actions->set_display(Display::Flex);update_actions->set_flex_direction(FlexDirection::Column);update_actions->set_gap(12);
+    auto update_action=[&](const char* text,const char* id,std::function<void()> callback) {
+        auto* button=context.create_element<GameOption>(update_actions,text,callback,GameOptionsMenuLayout::Center);
+        style_button(button,false,true);button->set_height(54);button->set_navigation_name(id);return button;
+    };
+    updates_check=update_action("CHECK FOR UPDATES","updates-check",[]{if(!dq::session::busy())dq::launcher_updates::check();});
+    updates_action=update_action("DOWNLOAD UPDATE","updates-install",[]{
+        if(dq::session::busy())return;
+        auto state=dq::launcher_updates::state();
+        if(state.phase==dq::launcher_updates::Phase::Available){dq::launcher_updates::download();return;}
+        if(state.phase!=dq::launcher_updates::Phase::Ready)return;
+        open_choice_prompt("Install and restart?","Install version "+state.version+" and restart the launcher? Saves, settings, mods and your imported ROM stay in their existing folders.","Install & Restart","Back",[]{
+            if(dq::session::busy())return;auto error=dq::save_protection::prepare_launch();
+            if(error.empty())error=dq::launcher_updates::install();
+            if(error.empty())ultramodern::quit();else open_info_prompt("Update could not start",error,"Back",[]{});
+        },[]{},ButtonStyle::Success,ButtonStyle::Success,true);
+    });
+    updates_cancel=update_action("CANCEL DOWNLOAD / CHECK","updates-cancel",[]{dq::launcher_updates::cancel();});
+    updates_back=update_action("BACK TO MENU","updates-back",[]{show_updates(false);});
+    std::array<GameOption*,4> update_options={updates_check,updates_action,updates_cancel,updates_back};
+    update_actions->set_as_navigation_container(NavigationType::Vertical);update_actions->set_nav_wrapping(true);
+    for(size_t i=0;i<update_options.size();i++) {
+        update_options[i]->set_nav_manual(NavDirection::Up,update_options[(i+3)%4]->get_id());
+        update_options[i]->set_nav_manual(NavDirection::Down,update_options[(i+1)%4]->get_id());
+    }
+    updates_action->set_nav_manual(NavDirection::Down,updates_back->get_id());
+    updates_cancel->set_nav_manual(NavDirection::Up,updates_back->get_id());
+    updates_layer->display_hide();
 #endif
     auto* help=label(context,root,"",22,muted,"promptfont");footer=help;
     help->set_navigation_name("launcher-input-hint");
@@ -433,17 +568,45 @@ void dq::update_launcher(recompui::LauncherMenu*) {
     if (!title_layer) return;
     ProfileSample sample;
     static int last_busy=-1;
-    const bool busy=dq::session::busy();
+    const bool busy=dq::session::busy()||dq::launcher_updates::busy();
     if(last_busy!=int(busy)) {
         game_options->get_start_game_option()->set_enabled(!busy);
         if(saves_button)saves_button->set_enabled(!busy);
-        if(last_busy==1&&!busy){pending_focus=game_options->get_start_game_option();focus_delay=2;}
+        if(last_busy==1&&!busy&&!saves_page&&!updates_page){pending_focus=game_options->get_start_game_option();focus_delay=2;}
         last_busy=int(busy);
     }
+#ifdef _WIN32
+    auto update_state=dq::launcher_updates::state();using Phase=dq::launcher_updates::Phase;
+    static std::string previous_update;
+    auto update_text="INSTALLED VERSION: "+recomp::get_project_version().to_string()+"\n\n"+
+        (update_state.message.empty()?"Check for newer Windows builds published on GitHub. Downloads start only when you choose them.":update_state.message);
+    if(!update_state.version.empty()&&update_state.phase!=Phase::UpToDate)update_text+="\n\nUPDATE: "+update_state.version+(update_state.prerelease?" (test release)":"");
+    update_text+="\n\nSaves and settings are kept separately. Application updates preserve player data.";
+    if(update_text!=previous_update){updates_details->set_text(update_text);previous_update=update_text;}
+    static int previous_phase=-1;
+    if(previous_phase!=int(update_state.phase)) {
+        updates_check->set_enabled(!dq::launcher_updates::busy());
+        updates_cancel->set_enabled(update_state.phase==Phase::Checking||update_state.phase==Phase::Downloading);
+        updates_action->set_enabled(update_state.phase==Phase::Available||update_state.phase==Phase::Ready);
+        updates_action->set_title(update_state.phase==Phase::Ready?"INSTALL & RESTART":"DOWNLOAD UPDATE");
+        auto* next_action=update_state.phase==Phase::Available||update_state.phase==Phase::Ready?updates_action:
+            dq::launcher_updates::busy()?updates_cancel:updates_back;
+        updates_check->set_nav_manual(NavDirection::Down,next_action->get_id());
+        updates_back->set_nav_manual(NavDirection::Up,dq::launcher_updates::busy()?updates_cancel->get_id():
+            next_action==updates_action?updates_action->get_id():updates_check->get_id());
+        updates_back->set_nav_manual(NavDirection::Down,dq::launcher_updates::busy()?updates_cancel->get_id():updates_check->get_id());
+        if(updates_page) {
+            pending_focus=dq::launcher_updates::busy()?updates_cancel:
+                update_state.phase==Phase::Available||update_state.phase==Phase::Ready?updates_action:updates_check;
+            focus_delay=2;
+        }
+        previous_phase=int(update_state.phase);
+    }
+#endif
     std::string hint=get_cont_active()?"D-PAD / STICK Move    ":"ARROWS Move    ";
     hint+=get_menu_action_hint(MenuAction::Accept)+" Select    ";
     hint+=get_menu_action_hint(get_cont_active()?MenuAction::Back:MenuAction::Toggle)+" Back    ";
-    if(!saves_page)hint+=get_menu_action_hint(MenuAction::Apply)+" Title / Menu";
+    if(!saves_page&&!updates_page)hint+=get_menu_action_hint(MenuAction::Apply)+" Title / Menu";
     if(!compact_layout&&!get_cont_active())hint+="    F11 Fullscreen";
     if(hint!=previous_hint){footer->set_text(hint);previous_hint=hint;}
     const double time=now();

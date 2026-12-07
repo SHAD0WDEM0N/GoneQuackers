@@ -3,10 +3,12 @@
 // Each embedded process owns a virtual pad. Only an explicitly marked portable
 // QA folder is accepted; normal builds never attach or drive a test controller.
 // Backup navigation exercises safe focus, creation, restore cancellation and Back.
+// Transfer actions use private QA paths; the update check uses an empty release fixture.
 #include "recompui/recompui.h"
 #include "recompui/config.h"
 #include "recompinput/profiles.h"
 #include "session_host.h"
+#include "launcher_updates.h"
 #include "elements/ui_modal.h"
 #include <atomic>
 #include <cstdio>
@@ -142,15 +144,36 @@ inline void setup_steps() {
     add("keyboard navigates without a switch",[]{return !get_cont_active()&&focus("launcher-mods");},D);
     add("controller reaches save backups",[]{return get_cont_active()&&focus("launcher-saves");},A);
     add("save manager defaults to Back",[]{return focus("save-back");},U);
+    add("Export Saves is reachable",[]{return focus("save-export");},A);
+    add("export creates a portable pak file",[]{return focus("save-export")&&std::filesystem::is_regular_file("qa-export.mpk");},L);
+    add("Import Saves is reachable",[]{return focus("save-import");},A);
+    add("import defaults to Back",[]{return is_prompt_open()&&focus("prompt-cancel");},A);
+    add("import cancellation retains selection",[]{return !is_prompt_open()&&focus("save-import");},A);
+    add("import confirmation reopens safely",[]{return is_prompt_open()&&focus("prompt-cancel");},L);
+    add("explicit import selected",[]{return focus("prompt-confirm");},A);
+    add("import preserves displaced profiles",[]{return !is_prompt_open()&&focus("save-import")&&recovery_copies()==recovery_before+1;},R);
+    add("transfer grid moves horizontally",[]{return focus("save-export");},U);
     add("backup current profiles is reachable",[]{return focus("save-create");},A);
-    add("manual backup keeps selection",[]{return focus("save-create");},U);
+    add("manual backup keeps selection",[]{return focus("save-create");},L);
     add("restore selected backup is reachable",[]{return focus("save-restore");},A);
     add("restore confirmation defaults to Back",[]{return is_prompt_open()&&focus("prompt-cancel");},A);
     add("restore cancellation retains manager",[]{return !is_prompt_open()&&focus("save-restore");},A);
     add("restore confirmation reopens safely",[]{return is_prompt_open()&&focus("prompt-cancel");},L);
     add("explicit restore selected",[]{return focus("prompt-confirm");},A);
-    add("restore preserves displaced pak",[]{return !is_prompt_open()&&focus("save-restore")&&recovery_copies()==recovery_before+1;},B);
+    add("restore preserves displaced pak",[]{return !is_prompt_open()&&focus("save-restore")&&recovery_copies()==recovery_before+2;},B);
     add("B returns from backups in one press",[]{return focus("launcher-saves");},D);
+    add("Updates is reachable",[]{return focus("launcher-updates");},A);
+    add("Updates defaults to Back",[]{return focus("updates-back");},U);
+    add("Check for Updates is reachable",[]{return focus("updates-check");},A);
+    if(std::filesystem::is_regular_file("qa-releases.json")) {
+        add("newer fixture offers Download Update",[]{return focus("updates-install")&&dq::launcher_updates::state().phase==dq::launcher_updates::Phase::Available;},A);
+        add("verified download offers Install Restart",[]{return focus("updates-install")&&dq::launcher_updates::state().phase==dq::launcher_updates::Phase::Ready;},D);
+        add("Ready navigation skips disabled Cancel",[]{return focus("updates-back");},U);
+        add("Up returns to Install Restart",[]{return focus("updates-install");},A);
+        add("install confirmation defaults to Back",[]{return is_prompt_open()&&focus("prompt-cancel");},A);
+        add("cancelled install keeps verified update",[]{return !is_prompt_open()&&focus("updates-install")&&dq::launcher_updates::state().phase==dq::launcher_updates::Phase::Ready;},B);
+    }else add("explicit check handles no newer published build",[]{return focus("updates-check")&&dq::launcher_updates::state().phase==dq::launcher_updates::Phase::UpToDate;},B);
+    add("B returns from Updates",[]{return focus("launcher-updates");},D);
     add("controller reaches Quit",[]{return get_cont_active()&&focus("launcher-quit");},A);
     add("Quit defaults to Back",[]{return is_prompt_open()&&focus("prompt-cancel");},A);
     add("A on Back keeps launcher open",[]{return !is_prompt_open()&&focus("launcher-quit");},D);

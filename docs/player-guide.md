@@ -143,7 +143,7 @@ including the duck's quack. **Animation** switches the background between moving
 Use the original game's profile and save/load menus. The recomp stores a Controller Pak image for those saves;
 this is not an emulator save-state interface. Let a save finish and exit normally before backing up files.
 
-Desktop builds **0.1.22 and later** add **Save Backups** to the launcher's main menu. This page shows the profile
+Desktop builds **0.1.22 and later** add **Save Backups** (**Saves & Backups** from 0.1.23) to the main menu. This page shows the profile
 names in the current save and up to ten automatic backups. Use Previous/Next Backup to select a snapshot, then
 Restore Selected Backup. The confirmation defaults to Back. Restoring rolls back **all profiles together**, and
 preserves the displaced file separately. Saves cannot be managed while a game session is running.
@@ -166,7 +166,23 @@ folder locally; it also contains your imported ROM and must not be posted with a
 If **portable.txt** is present beside the EXE, the game uses the extracted folder for data instead. This mode is
 optional. Keep an old portable folder intact until its saves, settings and ROM are safely backed up or transferred.
 
-For an update, close the game and extract the new complete Windows ZIP into a **fresh folder**. Normal application-data
+**Normal updates do not require moving saves.** Every normal build uses the same application-data folder above.
+For a folder you can carry with the EXE, create an empty `portable.txt` beside the EXE before launching it; its
+`saves/` folder then holds progress. Changing to portable mode selects a different data folder and does not move
+the old data automatically. Import your saves and your own ROM there once. Subsequent in-place updates retain them.
+
+From **0.1.23**, **Saves & Backups → Export Saves** writes all current profiles into one `.mpk` file. On another
+installation, select **Import Saves**, choose that file and confirm. Import replaces all profiles together and
+preserves the displaced file for recovery. It transfers progress, not settings or ROMs. **Open Saves Folder** opens
+the active `saves/` folder, including its backup history, for a private folder backup with the game closed.
+
+**Windows 0.1.23 and later** has **Updates → Check for Updates**. If a newer published Windows build is available,
+choose Download Update, wait for verification, then choose Install & Restart and confirm. The complete application
+updates in its existing folder; saves, settings, mods, portable.txt and the imported ROM are preserved. Checks and
+downloads start only when requested. Test releases are labelled. See [Windows updates](windows-updates.md).
+Private test builds can be newer than the published release, so “No newer published Windows build” is expected.
+
+For the first updater-capable build, or a manual update, close the game and extract the complete ZIP into a **fresh folder**. Normal application-data
 saves/settings remain in their existing location. Replacing only the EXE or overwriting an old diagnostic bundle can
 leave incompatible DLLs or test files behind. Do not delete your data folder to update.
 

@@ -1,5 +1,6 @@
 // Runtime callbacks run on game threads. UI polls immutable summaries under the
 // same mutex; it never touches pak memory or manages files during a live session.
+// Import/export uses the same store lock and displaced-file preservation as recovery.
 #include "save_protection.h"
 #include "librecomp/game.hpp"
 #include "librecomp/pak_io.hpp"
@@ -67,5 +68,11 @@ std::string backup_now() {
 }
 std::string restore(const std::string& id) {
     std::lock_guard lock(mutex);try{return standard().restore(id);}catch(const std::exception& e){return e.what();}
+}
+std::string import_data(const std::vector<uint8_t>& data) {
+    std::lock_guard lock(mutex);try{return standard().import_data(data);}catch(const std::exception& e){return e.what();}
+}
+std::string export_file(const std::filesystem::path& destination) {
+    std::lock_guard lock(mutex);try{return standard().export_file(destination);}catch(const std::exception& e){return e.what();}
 }
 }

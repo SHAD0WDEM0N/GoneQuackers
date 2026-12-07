@@ -1,6 +1,7 @@
 """Validate Windows player packages without network access or uploads.
 
 The GitHub publisher shares these manifest, ROM exclusion and provenance checks.
+Update-capable packages must bind their manifest version to the approved tag.
 """
 from __future__ import annotations
 import hashlib
@@ -40,6 +41,8 @@ def validate_package(package: Path, tag: str) -> dict:
                 or metadata.get("target") != "windows-x86_64-msvc" or not metadata.get("msvc_runtime_included")):
             raise ValueError("Not a complete GoneQuackers Windows player package")
         source = metadata.get("published_source_commit", "")
+        if "update_schema" in metadata and (metadata["update_schema"] != 1 or metadata.get("version") != tag[1:]):
+            raise ValueError("Update manifest version/schema does not match the release tag")
         if not isinstance(source, str) or not re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", source):
             raise ValueError("The package needs its exact published source commit")
         hashes = metadata["files_sha256"]

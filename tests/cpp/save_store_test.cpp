@@ -60,6 +60,8 @@ int main(int argc,char** argv){
         auto first=store.backups().front().id;
         require(store.write(original).empty()&&store.settle(true).empty(),"same write");
         require(store.backups().size()==1,"identical data deduplicated");pass("new save, disk replacement, deduplication");
+        require(!store.export_file(root/"exports/live.mpk").empty(),"live-session export refused");
+        require(!store.import_data(original).empty(),"live-session import refused");
         Store other(pak);require(!other.prepare().empty(),"second session excluded");
         require(!other.restore(first).empty(),"restore excluded by session lock");
         require(!store.restore(first).empty(),"own live session cannot restore");
@@ -78,6 +80,17 @@ int main(int argc,char** argv){
         require(get(pak)==selected,"restored bytes exact");
         size_t displaced=0;for(const auto& e:fs::directory_iterator(pak.parent_path()/"backups/controllerpak_1/replaced"))if(e.is_regular_file())++displaced;
         require(displaced==1,"displaced file retained");
+        auto exported=root/"exports/profiles.mpk";
+        require(store.export_file(exported).empty()&&get(exported)==selected,"export contains every profile byte");
+        require(!store.export_file(pak).empty(),"export cannot overwrite active pak");
+        auto transfer=root/"another-install/saves/controllerpak_1.mpk";Store imported(transfer);
+        require(imported.import_data(get(exported)).empty()&&get(transfer)==selected,"import into new installation");
+        auto rejected_data=selected;rejected_data.resize(9);
+        require(!imported.import_data(rejected_data).empty()&&get(transfer)==selected,"invalid import preserves active save");
+        require(imported.import_data(original).empty(),"replacement import");
+        size_t preserved=0;for(const auto& e:fs::directory_iterator(transfer.parent_path()/"backups/controllerpak_1/replaced"))if(e.is_regular_file()&&get(e.path())==selected)++preserved;
+        require(preserved==1,"import preserves displaced profiles");
+        pass("profile export and import across installations");
         require(!store.restore("../controllerpak_1.mpk").empty(),"path traversal rejected");pass("rotation and restore preserve displaced data");
         bad=original;bad.resize(33);put(pak,bad);
         require(!store.prepare().empty()&&get(pak)==bad,"corruption not formatted away");

@@ -6,7 +6,7 @@ Browser builds retain their existing storage synchronization; these native disk 
 
 ## Using backups
 
-Return to the launcher and select **Save Backups**. The page displays the current saved profile names and a
+Return to the launcher and select **Save Backups** (**Saves & Backups** from 0.1.23). The page displays profile names and a
 history of snapshots, newest first. Previous/Next Backup changes the selection. Back Up Current Profiles creates
 a verified snapshot if the current bytes differ from the newest valid backup; identical files share a snapshot.
 Profile creation, naming, deletion and normal Load Game selection remain in the original game menus.
@@ -17,6 +17,24 @@ Load Game. This does not bypass the game's title, load screens or level progress
 
 The page works with mouse/keyboard and controller. B/Escape returns to the main menu in one press. Save actions
 are unavailable until the game worker has ended, including its normal save shutdown.
+
+## Transfer between builds or PCs
+
+Normal builds already share `%LOCALAPPDATA%\GoinQuackersRecompiled\saves`; replacing the application does not change
+that location. Portable mode uses `portable.txt` beside the EXE and stores `saves/` there instead. The page identifies
+the active storage mode. **Open Saves Folder** opens that exact folder without exposing the imported ROM's folder.
+
+**Export Saves** copies the complete validated pak into a `.mpk` file chosen with the Windows file picker. It
+includes every saved profile, with no ROM, settings or running-game state. The active pak and its managed backup
+folder cannot be used as export destinations. Export is refused while a game holds the save lock.
+
+**Import Saves** validates the chosen pak and shows its profile names before confirmation, with Back selected.
+It replaces the whole current pak and preserves the displaced bytes in `backups/controllerpak_1/replaced/`, just
+like a backup restore. Invalid imports leave the current save unchanged. Imports do not merge individual slots.
+After import, start the game and use Load Game. Other PCs need their own complete application and legally obtained ROM.
+
+Export transfers the current profiles. To retain automatic backup history too, privately copy the complete `saves/`
+folder with the application closed. Do not distribute a portable application folder containing an imported ROM.
 
 ## Storage and recovery
 

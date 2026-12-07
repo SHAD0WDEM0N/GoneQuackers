@@ -75,6 +75,8 @@ finding that explains the game's code goes here or beside that code.
   deletion and payload-write errors restore their prior in-memory image and return `PFS_ERR_INVALID` to the game.
   Backups are made before a session, after two seconds of quiet writes and after clean shutdown. These boundaries
   are disk operations, not proof that the game has committed a completed level. See `docs/save-protection.md`.
+  Imports reuse displaced-file preservation and the exclusive lock; exports validate and copy the entire pak,
+  without a wrapper or memory snapshot. Default application-data paths are independent of the installed version.
 - **ROM patches.** A mod's `patch.bps` replaces the stored ROM after the runtime has copied the MB after ROM 0x1000
   into memory and before the game starts. The game reads main and support out of ROM itself, and its music, sounds and
   levels as it plays, so a patch of those takes; the boot segment's (0x1000 to 0x1DDF0) doesn't, and no patch of code
@@ -161,6 +163,13 @@ finding that explains the game's code goes here or beside that code.
   and scripted controller input do not establish a completed playthrough or a physical-input/visual check.
 
 ## Desktop launcher lifecycle
+
+Windows manual updates use `launcher_updates.cpp` for player-requested GitHub GETs and a copied helper role in the
+same EXE, `update_package.cpp` for GitHub asset SHA-256 plus manifest/ZIP/PE validation, and `update_transaction.cpp`
+for application-only replacement and rollback. The helper waits for the parent PID and matching creation time,
+then rechecks the installed manifest version under the installation lock. Package entries cannot address player
+data, traverse paths or follow reparse points. Native save paths and session lifetime are unchanged. The updater
+does not upload, tag or publish anything. Protocol and verification scope are in `docs/windows-updates.md`.
 
 The runtime's `recomp::start` initializes one game session; it is not reentrant. Windows retains the launcher
 process, SDL window and renderer, and starts the same executable with an internal `--game-session` role. That

@@ -24,13 +24,14 @@ class PublishReleaseTests(unittest.TestCase):
         self.files = {name: b"fixture" for name in publisher.RUNTIME}
         self.files["assets/launcher/theme.ogg"] = b"OggSfixture"
 
-    def write_package(self, extra=None, corrupt=None):
+    def write_package(self, extra=None, corrupt=None, metadata_extra=None):
         files = dict(self.files)
         files.update(extra or {})
         metadata = dict(project="GoneQuackers", repository=publisher.REPOSITORY,
                         target="windows-x86_64-msvc", msvc_runtime_included=True,
                         published_source_commit=self.source,
                         files_sha256={name: hashlib.sha256(data).hexdigest() for name, data in files.items()})
+        metadata.update(metadata_extra or {})
         if corrupt:
             files[corrupt] += b"changed"
         files["support/BUILD.json"] = json.dumps(metadata).encode()
@@ -43,6 +44,13 @@ class PublishReleaseTests(unittest.TestCase):
     def test_version_must_match_filename(self):
         with self.assertRaisesRegex(ValueError, "filename"):
             publisher.validate_package(self.package, "v0.1.22")
+
+    def test_update_manifest_must_match_release_version(self):
+        with self.assertRaisesRegex(ValueError, "version/schema"):
+            self.write_package(metadata_extra={"update_schema": 1, "version": "0.1.22"})
+
+    def test_supported_update_manifest_is_accepted(self):
+        self.write_package(metadata_extra={"update_schema": 1, "version": "0.1.21"})
 
     def test_manifested_save_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "Non-player"):

@@ -6,6 +6,7 @@
 // --controller-check exercises SDL's virtual pad through real event/profile mappings.
 // --controller-menu-check drives the complete native menu/session flow in marked QA folders.
 // Save protection preserves validated pak snapshots and reports completed disk writes.
+// Explicit Windows updates run in a copied helper after clean launcher shutdown.
 // The natives the patches call are recomp_api.cpp, the settings config.cpp.
 
 #include <cstdio>
@@ -65,6 +66,7 @@ extern char** environ;
 #include "ddgq.h"
 #include "session_host.h"
 #include "save_protection.h"
+#include "launcher_updates.h"
 #include "launcher_audio.h"
 #include "game_qa.h"
 #include "graphics_qa.h"
@@ -88,7 +90,7 @@ extern char** environ;
 #include "window_icon_bmp.h"
 #endif
 
-const std::string version_string = "0.1.22";
+const std::string version_string = "0.1.23";
 
 template<typename... Ts>
 void exit_error(const char* str, Ts ...args) {
@@ -678,6 +680,8 @@ static int check_rom_import(const std::filesystem::path& source, const std::file
 }
 
 int main(int argc, char** argv) {
+    const int update_command=dq::launcher_updates::command_line(argc,argv,version_string);
+    if(update_command>=0)return update_command;
     if (argc == 4 && strcmp(argv[1], "--check-rom") == 0) {
         return check_rom_import(std::filesystem::u8path(argv[2]), std::filesystem::u8path(argv[3]));
     }
@@ -799,6 +803,7 @@ int main(int argc, char** argv) {
 
     recomp::register_config_path(recompui::file::get_app_folder_path());
     dq::save_protection::initialize();
+    dq::launcher_updates::initialize(version_string);
 
     for (const auto& game : supported_games) {
         recomp::register_game(game);
@@ -972,6 +977,7 @@ int main(int argc, char** argv) {
     cfg.error_handling_callbacks = error_handling_callbacks;
     cfg.threads_callbacks = { .get_game_thread_name = game_thread_name };
     recomp::start(cfg);
+    dq::launcher_updates::shutdown();
     dq::save_protection::finish();
     dq::launcher_audio::shutdown();
 

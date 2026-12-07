@@ -1,6 +1,7 @@
 // Protect the original pak format with verified snapshots and durable replacement.
 // Session locks also exclude another EXE or a restore using the same save target.
 // Backups contain complete pak files, never an arbitrary running-game snapshot.
+// Imports validate all profiles and preserve displaced bytes; exports copy only the pak.
 #include "save_store.h"
 #include <algorithm>
 #include <array>
@@ -257,11 +258,31 @@ std::string Store::restore(const std::string& id) {
         const fs::path source=directory/id;
         if(fs::is_symlink(source)||!fs::is_regular_file(source))return "Backup is unavailable.";
         auto data=read(source);auto error=inspect(data).error;if(!error.empty())return error;
-        // Preserve the displaced bytes even if corrupt; recovery copies are never rotated.
-        if(fs::exists(pak))replace(directory/"replaced"/("recovery-"+unique_id()+".mpk"),read(pak));
-        replace(pak,data);
-        dirty=false;pending_data.clear();
-        return last_error={};
+        return replace_current(data);
     }catch(const std::exception& e){return last_error=e.what();}
+}
+std::string Store::replace_current(std::span<const uint8_t> data) {
+    // Preserve the displaced bytes even if corrupt; recovery copies are never rotated.
+    if(fs::exists(pak))replace(directory/"replaced"/("recovery-"+unique_id()+".mpk"),read(pak));
+    replace(pak,data);dirty=false;pending_data.clear();return last_error={};
+}
+std::string Store::import_data(std::span<const uint8_t> data) {
+    try {
+        if(session)return "Return to the launcher before importing saves.";
+        Lock lock(pak);auto error=inspect(data).error;
+        if(!error.empty())return error;
+        return replace_current(data);
+    }catch(const std::exception& e){return last_error=e.what();}
+}
+std::string Store::export_file(const fs::path& destination) {
+    try {
+        if(session)return "Return to the launcher before exporting saves.";
+        Lock lock(pak);auto target=fs::weakly_canonical(destination);
+        auto relative=target.lexically_relative(directory);
+        if(target==pak || target==directory || (!relative.empty() && *relative.begin()!=".."))
+            return "Choose an export location outside the active save and its backup folder.";
+        auto data=read(pak);auto error=inspect(data).error;if(!error.empty())return error;
+        replace(target,data);return {};
+    }catch(const std::exception& e){return e.what();}
 }
 }

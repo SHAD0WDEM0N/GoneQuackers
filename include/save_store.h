@@ -26,6 +26,8 @@ public:
     std::string settle(bool force = false); // Snapshot after two seconds without writes.
     std::string backup_now();
     std::string restore(const std::string& id);
+    std::string import_data(std::span<const uint8_t> data);
+    std::string export_file(const std::filesystem::path& destination);
     std::vector<Backup> backups();
     Inspection current();
     bool pending() const { return dirty; }
@@ -41,5 +43,6 @@ private:
     std::string last_error;
     std::string snapshot(std::span<const uint8_t> data);
     std::string prepare_locked();
+    std::string replace_current(std::span<const uint8_t> data);
 };
 }
